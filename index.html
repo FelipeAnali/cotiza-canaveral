@@ -821,7 +821,7 @@ function leerLibro(buf) {
   // Asigna ID a las que no tengan y deja el estado con la escritura correcta
   cots = cots.reduce((acc, c) => {
     const estado = ESTADOS.find(e => norm(e) === norm(c.estado)) || 'Pendiente';
-    acc.push({ ...c, id: c.id || siguienteId(acc.concat(cots)), estado, total: totalDe(c) });
+    acc.push({ ...c, id: c.id || siguienteId(acc.concat(cots)), _sinId: !c.id, estado, total: totalDe(c) });
     return acc;
   }, []);
 
@@ -1046,16 +1046,52 @@ async function leerRegistros(raiz, cache) {
     else registros.set(m[1].toUpperCase(), reg);
   }
   let conflictos = 0;
+  const renombradas = [];   // cotizaciones distintas que habían quedado con el mismo ID
   for (const cp of copias) {
     const actual = registros.get(cp.id);
-    if (!actual || (cp.reg.ts || '') > (actual.ts || '')) {
+    if (!actual) {
       await escribirArchivo(datos, cp.id + '.json', JSON.stringify(cp.reg, null, 1));
       registros.set(cp.id, cp.reg);
+    } else if (mismaCotizacion(actual, cp.reg)) {
+      // La misma cotización editada en dos PCs: gana la más reciente, pero se unen las bitácoras
+      const [gana, pierde] = (cp.reg.ts || '') > (actual.ts || '') ? [cp.reg, actual] : [actual, cp.reg];
+      const unida = { ...gana, segs: unirSegs(gana.segs, pierde.segs) };
+      await escribirArchivo(datos, cp.id + '.json', JSON.stringify(unida, null, 1));
+      registros.set(cp.id, unida);
+    } else {
+      // Dos cotizaciones distintas con el mismo ID: ninguna se pierde, la copia recibe un ID nuevo
+      const nuevoId = idLibre(cp.id, [...registros.keys()]);
+      const reg = { ...cp.reg, id: nuevoId, cot: { ...cp.reg.cot, id: nuevoId } };
+      await escribirArchivo(datos, nuevoId + '.json', JSON.stringify(reg, null, 1));
+      registros.set(nuevoId, reg);
+      renombradas.push(`${reg.cot.cliente || 'Sin cliente'} → ${nuevoId}`);
     }
     try { await datos.removeEntry(cp.nombre); cache.delete(cp.nombre); } catch { /* si no se puede borrar, se intenta luego */ }
     conflictos++;
   }
-  return { registros, conflictos };
+  return { registros, conflictos, renombradas };
+}
+
+// ¿Dos registros son la misma cotización? Se compara la huella que se pone al crearla;
+// en las antiguas (sin huella), quién la creó y el cliente.
+function mismaCotizacion(a, b) {
+  const ca = a.cot || {}, cb = b.cot || {};
+  if (ca.huella || cb.huella) return ca.huella === cb.huella;
+  return norm(ca.creadoPor) === norm(cb.creadoPor) && norm(ca.cliente) === norm(cb.cliente);
+}
+
+// Une dos bitácoras sin repetir notas
+function unirSegs(a = [], b = []) {
+  const clave = sg => sg._k || [sg.fecha, sg.medio, sg.comentario, sg.por].join('|');
+  const vistas = new Set(a.map(clave));
+  return [...a, ...b.filter(sg => !vistas.has(clave(sg)))];
+}
+
+// Siguiente ID libre con el mismo prefijo: COT-AG-0003 → COT-AG-0004 (o el que siga libre)
+function idLibre(id, ids) {
+  const m = String(id).toUpperCase().match(/^COT-([A-Z]{2,4})-/);
+  if (m) return siguienteIdDe(m[1], ids);
+  return siguienteId(ids.filter(x => /^COT-\d+$/i.test(x)).map(x => ({ id: x })));
 }
 
 async function leerRegistro(raiz, id) { return leerJSON(await subcarpeta(raiz, 'datos'), id + '.json'); }
@@ -1398,7 +1434,7 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
    9. VENTANA DE LA COTIZACIÓN – formulario + bitácora de seguimiento
    Se trabaja sobre un borrador; nada cambia hasta "Guardar cambios".
    ===================================================================== */
-function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, accionInicial, onGuardar, onEliminar, onCerrar, onAbrirOtra }) {
+function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, accionInicial, onGuardar, onEliminar, onCerrar, onAbrirOtra }) {
   const esNueva = cot._nueva;
   const [d, setD] = useState(() => ({ ...cot }));
   const [bit, setBit] = useState(() => [...segsCot]);
@@ -1415,6 +1451,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, accionInic
   // Respuesta rápida: actualiza el borrador y agrega la nota a la bitácora
   function accion(k) {
     const { cot: c, seg } = aplicarAccion(d, k, nota.medio);
+    seg.por = usuario || c.asesora;   // quien anota, no la dueña de la cotización
     setD(c);
     setBit(b => [seg, ...b]);
     setError('');
@@ -1435,7 +1472,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, accionInic
   // Agrega una entrada a la bitácora y actualiza la cotización con lo dicho
   function agregarNota() {
     if (!nota.comentario.trim()) { setError('Escriba qué le dijo el cliente.'); return; }
-    setBit(b => [{ ...nota, comentario: nota.comentario.trim(), idCot: d.id, por: d.asesora, _k: uid() }, ...b]);
+    setBit(b => [{ ...nota, comentario: nota.comentario.trim(), idCot: d.id, por: usuario || d.asesora, _k: uid() }, ...b]);
     setD(prev => ({
       ...prev,
       respuesta: nota.comentario.trim(),
@@ -2077,11 +2114,12 @@ function App() {
     if (!dir) return;
     setSync(x => ({ ...x, leyendo: true }));
     try {
-      const [{ registros: regs, conflictos }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir)]);
+      const [{ registros: regs, conflictos, renombradas }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir)]);
       setRegistros(regs);
       setListas(ls);
       setSync({ hora: new Date(), leyendo: false, error: '' });
-      if (conflictos) avisar(`OneDrive tenía ${conflictos} copia(s) en conflicto: se dejó la versión más reciente.`);
+      if (renombradas.length) avisar(`Había cotizaciones distintas con el mismo número; se les dio número nuevo: ${renombradas.join(' · ')}`, true);
+      else if (conflictos) avisar(`OneDrive tenía ${conflictos} copia(s) en conflicto: se unieron, sin perder seguimientos.`);
       if (!silencioso) avisar('Actualizado');
       return { regs, ls };
     } catch (e) {
@@ -2129,10 +2167,20 @@ function App() {
   // Antes de escribir revisa si alguien más la cambió desde que se leyó (conflicto).
   async function escribirCot(cot, segs, { forzar = false, eliminado = false } = {}) {
     try {
-      const remoto = await leerRegistro(raiz, cot.id);
-      if (!forzar && remoto) {
-        if (cot._nueva) return { conflicto: { por: remoto.por, ts: remoto.ts } };          // el ID ya existe
-        if (cot._ts && remoto.ts !== cot._ts) return { conflicto: { por: remoto.por, ts: remoto.ts } };
+      let remoto = await leerRegistro(raiz, cot.id);
+      let idCambiado = null;
+      if (cot._nueva) {
+        // El ID ya lo usó otra cotización: se toma el siguiente libre (nunca se reemplaza la otra)
+        const usados = new Set(registros.keys());
+        while (remoto) {
+          usados.add(cot.id);
+          cot = { ...cot, id: idLibre(cot.id, [...usados]) };
+          segs = segs.map(sg => ({ ...sg, idCot: cot.id }));
+          idCambiado = cot.id;
+          remoto = await leerRegistro(raiz, cot.id);
+        }
+      } else if (!forzar && remoto && cot._ts && remoto.ts !== cot._ts) {
+        return { conflicto: { por: remoto.por, ts: remoto.ts } };
       }
       const reg = {
         id: cot.id,
@@ -2144,13 +2192,17 @@ function App() {
       };
       await escribirRegistro(raiz, reg);
       setRegistros(m => new Map(m).set(reg.id, reg));
-      // Asesora nueva: se agrega a la lista compartida
+      // Asesora nueva: se agrega a la lista compartida. Se lee listas.json justo antes
+      // para no borrar cambios que otra persona acabe de hacer en Ajustes.
       if (cot.asesora && !listas.Asesoras.includes(cot.asesora)) {
-        const nuevas = { ...listas, Asesoras: [...listas.Asesoras, cot.asesora] };
-        setListas(nuevas);
-        escribirListas(raiz, nuevas).catch(() => {});
+        leerListas(raiz).then(frescas => {
+          if (frescas.Asesoras.includes(cot.asesora)) { setListas(frescas); return; }
+          const nuevas = { ...frescas, Asesoras: [...frescas.Asesoras, cot.asesora] };
+          setListas(nuevas);
+          return escribirListas(raiz, nuevas);
+        }).catch(() => {});
       }
-      return { ok: true };
+      return { ok: true, idCambiado };
     } catch (e) {
       return { error: 'No se pudo guardar en la carpeta: ' + e.message + '. Revise que OneDrive esté funcionando.' };
     }
@@ -2197,7 +2249,7 @@ function App() {
   function nuevaCot() {
     setAccionIni(null);
     setAbierta({
-      _nueva: true, id: siguienteIdDe(yo.iniciales, [...registros.keys()]), asesora: yo.nombre, fecha: hoyISO(),
+      _nueva: true, id: siguienteIdDe(yo.iniciales, [...registros.keys()]), huella: new Date().toISOString() + '-' + uid(), asesora: yo.nombre, fecha: hoyISO(),
       estado: 'Pendiente', tipo: '', cantidad: null, valorUnit: null, valorGlobal: null,
     });
   }
@@ -2205,7 +2257,7 @@ function App() {
   // Guardar desde la ficha
   async function guardarCot(cot, bitacora, opciones) {
     const r = await escribirCot(cot, bitacora, opciones);
-    if (r.ok) { setAbierta(null); avisar('Guardado'); }
+    if (r.ok) { setAbierta(null); avisar(r.idCambiado ? `Guardado como ${r.idCambiado} (el número anterior ya lo tenía otra cotización).` : 'Guardado'); }
     return r;
   }
 
@@ -2275,8 +2327,12 @@ function App() {
     try {
       const d = leerLibro(await file.arrayBuffer());
       let nuevas = 0, existentes = 0;
-      for (const c of d.cots) {
-        if (registros.has(c.id)) { existentes++; continue; }
+      const usados = new Set(registros.keys());
+      for (let c of d.cots) {
+        // Filas sin ID en el Excel: se les da un número que no use ninguna otra cotización
+        if (c._sinId) c = { ...c, id: idLibre('COT-0000', [...usados]) };
+        else if (registros.has(c.id)) { existentes++; continue; }
+        usados.add(c.id);
         const reg = { id: c.id, cot: limpiar({ ...c, creadoPor: c.asesora || yo.nombre }), segs: d.segs.filter(sg => sg.idCot === c.id).map(limpiar), ts: new Date().toISOString(), por: yo.nombre + ' (importó Excel)', eliminado: false };
         await escribirRegistro(raiz, reg); nuevas++;
       }
@@ -2411,6 +2467,7 @@ function App() {
           todas={datos.cots}
           listas={datos.listas}
           asesorasConocidas={asesorasConocidas}
+          usuario={yo.nombre}
           accionInicial={accionIni}
           onGuardar={guardarCot}
           onEliminar={eliminarCot}
