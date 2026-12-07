@@ -1045,31 +1045,33 @@ async function leerRegistros(raiz, cache) {
     if (m[2]) copias.push({ id: m[1].toUpperCase(), nombre, reg });
     else registros.set(m[1].toUpperCase(), reg);
   }
-  let conflictos = 0;
-  const renombradas = [];   // cotizaciones distintas que habían quedado con el mismo ID
+  // Las copias en conflicto se resuelven SOLO EN MEMORIA, igual en todos los PCs: leer nunca
+  // escribe en la carpeta (si todos los PCs escribieran a la vez, OneDrive crearía más conflictos).
+  // Los archivos se ordenan cuando alguien guarda esa cotización (ver escribirCot).
+  let conflictos = 0, distintas = 0;
+  copias.sort((a, b) => a.nombre.localeCompare(b.nombre));   // mismo orden en todos los PCs
   for (const cp of copias) {
+    conflictos++;
     const actual = registros.get(cp.id);
     if (!actual) {
-      await escribirArchivo(datos, cp.id + '.json', JSON.stringify(cp.reg, null, 1));
-      registros.set(cp.id, cp.reg);
+      registros.set(cp.id, { ...cp.reg, _copias: [cp.nombre], _tsArchivo: null });
     } else if (mismaCotizacion(actual, cp.reg)) {
-      // La misma cotización editada en dos PCs: gana la más reciente, pero se unen las bitácoras
-      const [gana, pierde] = (cp.reg.ts || '') > (actual.ts || '') ? [cp.reg, actual] : [actual, cp.reg];
-      const unida = { ...gana, segs: unirSegs(gana.segs, pierde.segs) };
-      await escribirArchivo(datos, cp.id + '.json', JSON.stringify(unida, null, 1));
-      registros.set(cp.id, unida);
+      // La misma cotización editada en dos PCs: datos de la más reciente + las dos bitácoras
+      const gana = (cp.reg.ts || '') > (actual.ts || '') ? cp.reg : actual;
+      registros.set(cp.id, {
+        ...gana, segs: unirSegs(actual.segs, cp.reg.segs),
+        _copias: [...(actual._copias || []), cp.nombre],
+        _tsArchivo: '_tsArchivo' in actual ? actual._tsArchivo : actual.ts,
+      });
     } else {
-      // Dos cotizaciones distintas con el mismo ID: ninguna se pierde, la copia recibe un ID nuevo
-      const nuevoId = idLibre(cp.id, [...registros.keys()]);
-      const reg = { ...cp.reg, id: nuevoId, cot: { ...cp.reg.cot, id: nuevoId } };
-      await escribirArchivo(datos, nuevoId + '.json', JSON.stringify(reg, null, 1));
-      registros.set(nuevoId, reg);
-      renombradas.push(`${reg.cot.cliente || 'Sin cliente'} → ${nuevoId}`);
+      // Otra cotización que quedó con el mismo ID: se muestra aparte con un ID provisional
+      // (el nombre de la copia); al guardarla recibe un número definitivo.
+      const idProv = cp.nombre.replace(/\.json$/i, '');
+      registros.set(idProv, { ...cp.reg, id: idProv, cot: { ...cp.reg.cot, id: idProv }, _copias: [cp.nombre], _tsArchivo: null });
+      distintas++;
     }
-    try { await datos.removeEntry(cp.nombre); cache.delete(cp.nombre); } catch { /* si no se puede borrar, se intenta luego */ }
-    conflictos++;
   }
-  return { registros, conflictos, renombradas };
+  return { registros, conflictos, distintas };
 }
 
 // ¿Dos registros son la misma cotización? Se compara la huella que se pone al crearla;
@@ -1086,6 +1088,8 @@ function unirSegs(a = [], b = []) {
   const vistas = new Set(a.map(clave));
   return [...a, ...b.filter(sg => !vistas.has(clave(sg)))];
 }
+
+const ID_VALIDO = /^COT-(?:[A-Z]{2,4}-)?\d{4,}$/i;
 
 // Siguiente ID libre con el mismo prefijo: COT-AG-0003 → COT-AG-0004 (o el que siga libre)
 function idLibre(id, ids) {
@@ -2072,9 +2076,9 @@ function Analitica({ cots, listas, onDescargarExcel }) {
 function armarDatos(registros, listas) {
   const vivos = [...registros.values()].filter(r => r && r.cot && !r.eliminado);
   return {
-    cots: vivos.map(r => ({ ...r.cot, id: r.id, estado: ESTADOS.includes(r.cot.estado) ? r.cot.estado : 'Pendiente', _ts: r.ts, _por: r.por })),
+    cots: vivos.map(r => ({ ...r.cot, id: r.id, estado: ESTADOS.includes(r.cot.estado) ? r.cot.estado : 'Pendiente', _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
     segs: vivos.flatMap(r => (r.segs || []).map(sg => ({ ...sg, idCot: r.id, _k: sg._k || uid() }))),
-    eliminadas: [...registros.values()].filter(r => r && r.cot && r.eliminado).map(r => ({ ...r.cot, id: r.id })),
+    eliminadas: [...registros.values()].filter(r => r && r.cot && r.eliminado).map(r => ({ ...r.cot, id: r.id, _copias: r._copias })),
     listas,
   };
 }
@@ -2114,12 +2118,12 @@ function App() {
     if (!dir) return;
     setSync(x => ({ ...x, leyendo: true }));
     try {
-      const [{ registros: regs, conflictos, renombradas }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir)]);
-      setRegistros(regs);
-      setListas(ls);
+      const [{ registros: regs, conflictos, distintas }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir)]);
+      // Si no cambió ningún archivo se deja todo igual (no se recalcula ni se redibuja la pantalla)
+      const mismo = (a, b) => a === b || (a && b && a._copias && b._copias && a.ts === b.ts && a._copias.join() === b._copias.join() && (a.segs || []).length === (b.segs || []).length);
+      setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => mismo(prev.get(k), v)) ? prev : regs));
+      setListas(prev => (JSON.stringify(prev) === JSON.stringify(ls) ? prev : ls));
       setSync({ hora: new Date(), leyendo: false, error: '' });
-      if (renombradas.length) avisar(`Había cotizaciones distintas con el mismo número; se les dio número nuevo: ${renombradas.join(' · ')}`, true);
-      else if (conflictos) avisar(`OneDrive tenía ${conflictos} copia(s) en conflicto: se unieron, sin perder seguimientos.`);
       if (!silencioso) avisar('Actualizado');
       return { regs, ls };
     } catch (e) {
@@ -2166,10 +2170,13 @@ function App() {
   // --- Escribir una cotización en la carpeta.
   // Antes de escribir revisa si alguien más la cambió desde que se leyó (conflicto).
   async function escribirCot(cot, segs, { forzar = false, eliminado = false } = {}) {
+    const idOriginal = cot.id;
     try {
-      let remoto = await leerRegistro(raiz, cot.id);
+      const copias = cot._copias || [];
+      const provisional = !ID_VALIDO.test(cot.id);   // venía de una copia en conflicto de otra cotización
+      let remoto = provisional ? true : await leerRegistro(raiz, cot.id);
       let idCambiado = null;
-      if (cot._nueva) {
+      if (cot._nueva || provisional) {
         // El ID ya lo usó otra cotización: se toma el siguiente libre (nunca se reemplaza la otra)
         const usados = new Set(registros.keys());
         while (remoto) {
@@ -2179,7 +2186,7 @@ function App() {
           idCambiado = cot.id;
           remoto = await leerRegistro(raiz, cot.id);
         }
-      } else if (!forzar && remoto && cot._ts && remoto.ts !== cot._ts) {
+      } else if (!forzar && remoto && cot._ts !== undefined && remoto.ts !== cot._ts) {
         return { conflicto: { por: remoto.por, ts: remoto.ts } };
       }
       const reg = {
@@ -2191,7 +2198,10 @@ function App() {
         eliminado,
       };
       await escribirRegistro(raiz, reg);
-      setRegistros(m => new Map(m).set(reg.id, reg));
+      // Las copias en conflicto ya quedaron unidas en este archivo: se borran
+      const datosDir = copias.length ? await subcarpeta(raiz, 'datos') : null;
+      for (const n of copias) { try { await datosDir.removeEntry(n); } catch {} cache.current.delete(n); }
+      setRegistros(m => { const n = new Map(m); if (provisional) n.delete(idOriginal); return n.set(reg.id, reg); });
       // Asesora nueva: se agrega a la lista compartida. Se lee listas.json justo antes
       // para no borrar cambios que otra persona acabe de hacer en Ajustes.
       if (cot.asesora && !listas.Asesoras.includes(cot.asesora)) {
@@ -2225,14 +2235,25 @@ function App() {
   }, [ultimoContacto, umbralFria]);
 
   // --- Posibles repetidas: cotizaciones abiertas con el mismo teléfono, correo o nombre completo
+  // Se agrupan por teléfono, correo, documento y nombre completo (las mismas reglas de "alto"
+  // en compararClientes), en vez de comparar todas contra todas: así es rápido con miles.
   const repetidas = useMemo(() => {
-    const m = new Map();
-    const abiertas = datos.cots.filter(esAbierta);
-    abiertas.forEach((c, i) => abiertas.slice(i + 1).forEach(o => {
-      const p = compararClientes(c, o);
-      if (p && p.nivel === 'alto') { m.set(c.id, (m.get(c.id) || 0) + 1); m.set(o.id, (m.get(o.id) || 0) + 1); }
-    }));
-    return m;
+    const grupos = new Map();
+    const meter = (k, id) => { if (!grupos.has(k)) grupos.set(k, new Set()); grupos.get(k).add(id); };
+    datos.cots.filter(esAbierta).forEach(c => {
+      const tel = ultimosDigitos(c.telefono);
+      if (tel.length >= 7) meter('t:' + tel, c.id);
+      if (c.correo) meter('c:' + norm(c.correo), c.id);
+      const doc = String(c.documento || '').replace(/\D/g, '');
+      if (doc.length >= 5) meter('d:' + doc, c.id);
+      [c.cliente, c.contacto].forEach(x => { const p = palabrasDe(x); if (p.length >= 2) meter('n:' + p.join(' '), c.id); });
+    });
+    const otras = new Map(); // id → otras cotizaciones del mismo cliente
+    grupos.forEach(ids => {
+      if (ids.size < 2) return;
+      ids.forEach(id => { if (!otras.has(id)) otras.set(id, new Set()); ids.forEach(o => o !== id && otras.get(id).add(o)); });
+    });
+    return new Map([...otras].map(([id, set]) => [id, set.size]));
   }, [datos]);
 
   const asesorasConocidas = useMemo(() =>
@@ -2292,7 +2313,7 @@ function App() {
   }
   async function recuperarCot(id) {
     const reg = registros.get(id);
-    const r = await escribirCot({ ...reg.cot, id }, reg.segs || [], { forzar: true });
+    const r = await escribirCot({ ...reg.cot, id, _copias: reg._copias }, reg.segs || [], { forzar: true });
     if (r.ok) avisar('Cotización recuperada');
   }
 

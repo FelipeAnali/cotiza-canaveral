@@ -1,0 +1,12 @@
+# Prueba de estrés
+
+Simula la carpeta de OneDrive con varios PCs (sincronización con retraso y copias
+en conflicto) y maneja la página real con Playwright.
+
+```bash
+node pruebas/volumen.js 3000          # rapidez con 3000 cotizaciones
+node pruebas/concurrencia.js 20 15    # 6 asesoras a la vez: 20 nuevas y 15 "No contestó" cada una
+node pruebas/guardar-copias.js        # copias en conflicto: se unen o reciben número nuevo
+```
+
+Requiere Node y Playwright con Chromium. La ruta de la página está en `comun.js` (URL).
