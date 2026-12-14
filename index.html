@@ -478,6 +478,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .buscar{position:relative;flex:1 1 240px}
   .buscar svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
   .buscar .inp{width:100%;padding-left:34px}
+  /* Lista desplegable propia (Combo) */
+  .combo{position:relative}
+  .combo input{width:100%;padding-right:34px!important}
+  .combo-flecha{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);cursor:pointer;display:flex}
+  .combo-lista{position:absolute;z-index:60;top:calc(100% + 6px);left:0;min-width:100%;width:max-content;max-width:420px;max-height:280px;overflow-y:auto;background:#fff;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16),0 0 0 1px var(--sep);padding:6px;animation:aparecer .12s ease-out}
+  .combo-op{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:400;color:var(--texto)}
+  .combo-op b{font-weight:600;white-space:nowrap}
+  .combo-op span{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .combo-op.activo{background:var(--tinte-suave)}
+  .combo-op .combo-check{margin-left:auto;color:var(--tinte);align-self:center}
+  .combo-vacio{padding:10px;color:var(--muted);font-size:13px;font-weight:400}
+  .atajos{flex-wrap:nowrap;gap:6px}
+  .atajos .btn{padding:4px 8px;font-size:12px;white-space:nowrap}
   /* Barra de filtros (arriba de cada pestaña) */
   .filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;margin-bottom:16px}
   .filtros>input.inp{flex:1 1 150px;min-width:0}
@@ -1367,6 +1380,7 @@ function siguienteIdDe(iniciales, ids) {
 
 // Íconos de línea (SVG propios, sin librerías). Uso: <Icono n="casa" />
 const ICONOS = {
+  abajo: <path d="m6 9 6 6 6-6" />,
   casa: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
   lista: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
   tablero: <><rect x="3" y="3" width="7" height="18" rx="1.5" /><rect x="14" y="3" width="7" height="11" rx="1.5" /></>,
@@ -1422,6 +1436,52 @@ function ProximoTxt({ c }) {
   const hoy = hoyISO();
   const cls = esAbierta(c) ? (c.proximo < hoy ? 'tarde' : c.proximo === hoy ? 'hoy' : '') : 'muted';
   return <span className={cls}>{fFecha(c.proximo)}</span>;
+}
+
+// Campo con lista de sugerencias propia (reemplaza la lista oscura del navegador).
+// Filtra mientras se escribe; flechas, Enter y Esc funcionan. opciones: [{ valor, sub }]
+function Combo({ value, onChange, opciones, placeholder, inputMode, autoFocus, vacio = 'Sin coincidencias' }) {
+  const [abierto, setAbierto] = useState(false);
+  const [filtrar, setFiltrar] = useState(false);   // al entrar al campo se ven todas; al escribir, se filtran
+  const [activo, setActivo] = useState(0);
+  const caja = useRef(null);
+  const nq = filtrar ? norm(value) : '';
+  const lista = useMemo(() => (nq ? opciones.filter(o => norm(o.valor + ' ' + (o.sub || '')).includes(nq)) : opciones), [opciones, nq]);
+  useEffect(() => { setActivo(0); }, [nq]);
+  useEffect(() => {   // cerrar al hacer clic por fuera
+    if (!abierto) return;
+    const fuera = e => { if (caja.current && !caja.current.contains(e.target)) setAbierto(false); };
+    document.addEventListener('mousedown', fuera);
+    return () => document.removeEventListener('mousedown', fuera);
+  }, [abierto]);
+  useEffect(() => { if (abierto) caja.current?.querySelector('.combo-op.activo')?.scrollIntoView({ block: 'nearest' }); }, [activo, abierto]);
+  const elegir = o => { onChange(o.valor); setAbierto(false); setFiltrar(false); };
+  function tecla(e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!abierto) setAbierto(true); else setActivo(i => Math.min(i + 1, lista.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActivo(i => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter' && abierto && lista[activo]) { e.preventDefault(); elegir(lista[activo]); }
+    else if (e.key === 'Escape' || e.key === 'Tab') setAbierto(false);
+  }
+  return (
+    <div className="combo" ref={caja}>
+      <input value={value} placeholder={placeholder} inputMode={inputMode} autoFocus={autoFocus} autoComplete="off"
+        onChange={e => { onChange(e.target.value); setFiltrar(true); setAbierto(true); }}
+        onFocus={() => { setFiltrar(false); setAbierto(true); }} onKeyDown={tecla} />
+      <span className="combo-flecha" onMouseDown={e => { e.preventDefault(); setFiltrar(false); setAbierto(a => !a); caja.current.querySelector('input').focus(); }}><Icono n="abajo" s={16} /></span>
+      {abierto && opciones.length > 0 && (
+        <div className="combo-lista">
+          {lista.length === 0 && <div className="combo-vacio">{vacio}</div>}
+          {lista.map((o, i) => (
+            <div key={o.valor + '|' + i} className={'combo-op' + (i === activo ? ' activo' : '') + (o.valor === value ? ' elegida' : '')}
+              onMouseEnter={() => setActivo(i)} onMouseDown={e => { e.preventDefault(); elegir(o); }}>
+              <b>{o.valor}</b>{o.sub && <span>{o.sub}</span>}
+              {o.valor === value && <span className="combo-check"><Icono n="ok" s={14} /></span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // Fila de botones de respuesta rápida. "grande" se usa dentro de la ficha.
@@ -1713,6 +1773,9 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
 
   // Sede: dos campos (código y nombre). Al escribir uno, si coincide con una sede, se llena el otro.
   const sedeIni = buscarSede(cot.sede, listas.Sedes);
+  const opcionesCodigo = useMemo(() => listas.Sedes.filter(s => s.codigo).map(s => ({ valor: s.codigo, sub: s.nombre })), [listas.Sedes]);
+  const opcionesNombre = useMemo(() => listas.Sedes.map(s => ({ valor: s.nombre, sub: s.codigo })), [listas.Sedes]);
+  const opcionesAsesora = useMemo(() => asesorasConocidas.map(a => ({ valor: a })), [asesorasConocidas]);
   const [codTxt, setCodTxt] = useState(sedeIni ? sedeIni.codigo : '');
   const [nomTxt, setNomTxt] = useState(sedeIni ? sedeIni.nombre : (cot.sede || ''));
   function elegirSede(campo, v) {
@@ -1812,17 +1875,16 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
             <h3>Cotización</h3>
             <div className="form">
               <label className="campo">Asesor(a)
-                <input list="lista-asesoras" value={d.asesora || ''} onChange={e => set('asesora', e.target.value)} />
-                <datalist id="lista-asesoras">{asesorasConocidas.map(a => <option key={a} value={a} />)}</datalist>
+                <Combo value={d.asesora || ''} onChange={v => set('asesora', v)} opciones={opcionesAsesora} vacio="Asesora nueva: se agrega al guardar" />
               </label>
               {/* Sede: código y nombre por separado; al escribir uno se llena el otro */}
               <label className="campo">Código sede
-                <input list="lista-cod-sedes" value={codTxt} onChange={e => elegirSede('cod', e.target.value)} placeholder="Ej: 006" inputMode="numeric" />
-                <datalist id="lista-cod-sedes">{listas.Sedes.filter(s => s.codigo).map(s => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}</datalist>
+                <Combo value={codTxt} onChange={v => elegirSede('cod', v)} placeholder="Ej: 006" inputMode="numeric" vacio="No hay sede con ese código"
+                  opciones={opcionesCodigo} />
               </label>
               <label className="campo">Sede (para dónde se cotiza){listas.Sedes.length ? ' *' : ''}
-                <input list="lista-nom-sedes" value={nomTxt} onChange={e => elegirSede('nom', e.target.value)} placeholder="Escriba o escoja la sede" />
-                <datalist id="lista-nom-sedes">{listas.Sedes.map(s => <option key={sedeClave(s)} value={s.nombre}>{s.codigo}</option>)}</datalist>
+                <Combo value={nomTxt} onChange={v => elegirSede('nom', v)} placeholder="Escriba o escoja la sede" vacio="No hay sedes con ese nombre"
+                  opciones={opcionesNombre} />
                 {(codTxt || nomTxt) && !d.sede && <span style={{ color: 'var(--rojo)', fontSize: 12 }}>No está en la lista de sedes (se agrega en Ajustes).</span>}
                 {sedeSuelta && <span className="muted" style={{ fontSize: 12 }}>Sede escrita antes a mano: escoja la de la lista.</span>}
               </label>
@@ -1878,7 +1940,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
               {esAbierta(d) &&
                 <label className="campo">Próximo contacto
                   <input type="date" value={d.proximo || ''} onChange={e => set('proximo', e.target.value || null)} />
-                  <span className="fila">
+                  <span className="fila atajos">
                     <button className="btn peq" onClick={() => atajo(1)}>Mañana</button>
                     <button className="btn peq" onClick={() => atajo(3)}>+3 días</button>
                     <button className="btn peq" onClick={() => atajo(7)}>+1 semana</button>
@@ -2767,8 +2829,8 @@ function QuienSoy({ asesoras, cots, actual, onListo, onCancelar }) {
         <div className="muted">Su nombre queda en las cotizaciones y seguimientos que registre.</div>
         <div className="card" style={{ display: 'grid', gap: 14 }}>
           <label className="campo">Nombre completo
-            <input list="lista-yo" value={nombre} onChange={e => { setNombre(e.target.value); setError(''); }} autoFocus placeholder="Ana María Gómez" />
-            <datalist id="lista-yo">{asesoras.map(a => <option key={a} value={a} />)}</datalist>
+            <Combo value={nombre} onChange={v => { setNombre(v); setError(''); }} autoFocus placeholder="Ana María Gómez"
+              opciones={asesoras.map(a => ({ valor: a }))} vacio="Nombre nuevo" />
           </label>
           <label className="campo">Iniciales para sus cotizaciones (COT-{iniciales || '??'}-0001)
             <input value={iniciales} maxLength={4} onChange={e => { setIni(e.target.value); setTocoIni(true); setError(''); }} />
