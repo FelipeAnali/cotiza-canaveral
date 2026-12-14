@@ -3193,7 +3193,8 @@ function QuienSoy({ asesoras, cots, actual, hayClave, verificarMaestro, onListo,
   const [perfil, setPerfil] = useState(actual && actual.perfil === 'maestro' ? 'maestro' : 'cotizaciones');
   const [clave, setClave] = useState('');
   const [clave2, setClave2] = useState('');
-  const [crear, setCrear] = useState(false);   // todavía no hay clave de Maestro: se crea ahora
+  const [crear, setCrear] = useState(!hayClave);   // todavía no hay clave de Maestro: se crea ahora
+  useEffect(() => { setCrear(!hayClave); }, [hayClave]);
   const [revisando, setRevisando] = useState(false);
   const [ini, setIni] = useState(actual ? actual.iniciales : '');
   const [tocoIni, setTocoIni] = useState(false); // true cuando la persona escribe sus iniciales a mano
@@ -3212,7 +3213,7 @@ function QuienSoy({ asesoras, cots, actual, hayClave, verificarMaestro, onListo,
     // Maestro: pide la clave, salvo que este computador ya hubiera entrado como Maestro con este mismo nombre
     const yaEra = actual && actual.perfil === 'maestro' && norm(actual.nombre) === norm(n);
     if (perfil === 'maestro' && !yaEra) {
-      if (!clave) return setError(crear || !hayClave ? 'Cree la clave del perfil Maestro.' : 'Escriba la clave del perfil Maestro.');
+      if (!clave) return setError(crear ? 'Invente la clave del perfil Maestro y escríbala en los dos campos.' : 'Escriba la clave del perfil Maestro.');
       setRevisando(true);
       const r = await verificarMaestro(clave, crear ? clave2 : null);
       setRevisando(false);
@@ -3246,7 +3247,8 @@ function QuienSoy({ asesoras, cots, actual, hayClave, verificarMaestro, onListo,
           </div>
           {perfil === 'maestro' && !(actual && actual.perfil === 'maestro' && norm(actual.nombre) === norm(nombre)) && (
             <div className="form" style={{ gridTemplateColumns: crear ? '1fr 1fr' : '1fr' }}>
-              <label className="campo">{crear || !hayClave ? 'Cree la clave de Maestro' : 'Clave de Maestro'}
+              {crear && <div className="pista" style={{ gridColumn: '1 / -1', fontSize: 13 }}>Todavía no hay clave de Maestro. Invente una (mínimo 4 letras o números) y escríbala dos veces. Esa será la clave para entrar como Maestro en todos los computadores; se cambia en Ajustes.</div>}
+              <label className="campo">{crear ? 'Cree la clave de Maestro' : 'Clave de Maestro'}
                 <input type="password" autoComplete={crear ? 'new-password' : 'current-password'} value={clave} onChange={e => { setClave(e.target.value); setError(''); }} onKeyDown={e => e.key === 'Enter' && listo()} />
               </label>
               {crear && <label className="campo">Repita la clave<input type="password" autoComplete="new-password" value={clave2} onChange={e => { setClave2(e.target.value); setError(''); }} onKeyDown={e => e.key === 'Enter' && listo()} /></label>}
