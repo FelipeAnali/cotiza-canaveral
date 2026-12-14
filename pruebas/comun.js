@@ -42,7 +42,7 @@ function sembrarDatos(n, { proximoHoy = 0 } = {}) {
 
 // Abre la página como un PC: con su carpeta simulada y su usuario
 async function abrirPC(browser, nombrePC, usuario) {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript(([mock, yo]) => { localStorage.setItem('cot_yo', yo); eval(mock); }, [MOCK, JSON.stringify(usuario)]);
   const page = await ctx.newPage();
   const errores = [];

@@ -480,10 +480,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .buscar .inp{width:100%;padding-left:34px}
   /* Barra de filtros (arriba de cada pestaña) */
   .filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;margin-bottom:16px}
-  .filtros>.inp{flex:1 1 140px;min-width:0}
+  .filtros>input.inp{flex:1 1 150px;min-width:0}
+  .filtros>select.inp{flex:0 1 200px;min-width:0}
   .filtros .buscar{flex:2 1 260px}
   /* Productos de la cotización */
-  .producto{display:grid;grid-template-columns:190px minmax(0,1fr) 100px 140px 150px 34px;gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid var(--sep)}
+  .modal.ancha{width:min(1040px,100%)}
+  .producto{display:grid;grid-template-columns:200px minmax(180px,1fr) 100px 140px 150px 34px;gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid var(--sep)}
   .producto:first-child{padding-top:0}
   .producto .doble{grid-column:span 2}
   .producto div.campo{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
@@ -1713,7 +1715,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
 
   return (
     <div className="fondo" onMouseDown={e => e.target === e.currentTarget && onCerrar()}>
-      <div className="modal">
+      <div className="modal ancha">
         <div className="modal-cab">
           <span className="titulo">{esNueva ? 'Nueva cotización' : d.cliente}</span>
           <span className="muted">{d.id}</span>
