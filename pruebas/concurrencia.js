@@ -37,9 +37,10 @@ const esperar = ms => new Promise(ok => setTimeout(ok, ms));
         await campo('Cliente / Empresa').locator('input').fill(cliente);
         await campo('Teléfono').locator('input').fill('31' + String(10000000 + n * 1000 + i));
         await campo(/^Sede/).locator('select').selectOption(pick(SEDES));
-        await campo(/^Tipo \*/).locator('select').selectOption(pick(TIPOS));
-        await campo(/^Cantidad/).locator('input').fill(String(10 + i));
-        await campo(/^Valor unitario/).locator('input').fill('45000');
+        const tipo = pick(TIPOS);
+        await campo(/^Tipo \*/).locator('select').selectOption(tipo);
+        if (tipo === 'Mercancía') await campo(/^Valor total/).locator('input').fill(String(500000 + i));
+        else { await campo(/^Cantidad/).locator('input').fill(String(10 + i)); await campo(/^Valor unitario/).locator('input').fill('45000'); }
         for (let k = 0; k < 3 && await page.locator('.modal').count(); k++) {
           await page.locator('.modal-pie .btn.pri').click();
           await page.waitForFunction(() => !document.querySelector('.modal') || !document.querySelector('.modal-pie .btn.pri')?.disabled, null, { timeout: 15000 });

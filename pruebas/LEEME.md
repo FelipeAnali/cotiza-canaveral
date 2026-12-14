@@ -10,3 +10,7 @@ node pruebas/guardar-copias.js        # copias en conflicto: se unen o reciben n
 ```
 
 Requiere Node y Playwright con Chromium. La ruta de la página está en `comun.js` (URL).
+
+```bash
+EXCEL_COTIZACIONES=/ruta/COTIZACIONES_PENDIENTES.xlsx node pruebas/parte1.js   # productos, sedes, estados, filtros, ajustes e importar
+```

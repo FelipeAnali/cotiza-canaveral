@@ -9,7 +9,8 @@ const NOMBRES = ['Gabriela','Carlos','Luisa','Andrés','María','Jorge','Paola',
 const APELLIDOS = ['Ruiz','Pérez','Gómez','López','Martínez','Rodríguez','Vargas','Castro','Moreno','Rojas','Herrera','Torres'];
 const EMPRESAS = ['Constructora','Inversiones','Distribuidora','Clínica','Colegio','Transportes','Agroindustrias','Laboratorios','Hotel','Fundación'];
 const SEDES = ['SC GUADALUPE','SC TRIALTO','SC PASOANCHO','SC VALLE DEL LILI','SC CIUDAD JARDÍN'];
-const TIPOS = ['Ancheta personalizada','Mercancía','Armada'];
+const TIPOS = ['Ancheta personalizada','Mercancía'];
+const TIPOS_VIEJOS = ['Ancheta personalizada','Mercancía','Armada'];
 const r = n => Math.floor(Math.random() * n);
 const pick = a => a[r(a.length)];
 const iso = d => d.toISOString().slice(0, 10);
@@ -29,7 +30,7 @@ function sembrarDatos(n, { proximoHoy = 0 } = {}) {
       id, huella: 'seed-' + i, asesora: ases[a], creadoPor: ases[a], sede: pick(SEDES), fecha: dias(-r(150)),
       cliente: `${pick(EMPRESAS)} ${pick(APELLIDOS)} ${pick(['SAS','Ltda',''])}`.trim(),
       contacto: `${pick(NOMBRES)} ${pick(APELLIDOS)}`, telefono: '3' + String(100000000 + r(899999999)),
-      tipo: pick(TIPOS), cantidad: cant, valorUnit: vu, total: cant * vu, estado,
+      tipo: pick(TIPOS_VIEJOS), cantidad: cant, valorUnit: vu, total: cant * vu, estado,
       proximo: abierta ? (i < proximoHoy ? dias(0) : (r(3) ? dias(r(20) - 5) : null)) : null,
       valorFactura: estado === 'Ganada' ? cant * vu : null, fechaFactura: estado === 'Ganada' ? dias(-r(30)) : null,
       motivo: estado === 'Perdida' ? 'Precio' : null, respuesta: 'Se envió la cotización', actualizado: dias(-r(10)),

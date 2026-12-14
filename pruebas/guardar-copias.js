@@ -1,6 +1,8 @@
 const { chromium, nube, sembrarDatos, abrirPC } = require('./comun');
 (async () => {
   sembrarDatos(20);
+  // Las dos cotizaciones de la prueba quedan abiertas (una Ganada sin NIT no deja guardar, con razón)
+  for (const id of ['COT-AG-0001', 'COT-BR-0001']) { const r = JSON.parse(nube.nube.get(`datos/${id}.json`).content); r.cot.estado = 'Pendiente'; nube.sembrar(`datos/${id}.json`, JSON.stringify(r)); }
   const base = JSON.parse(nube.nube.get('datos/COT-AG-0001.json').content);
   // Copia de OTRA cotización con el mismo ID, y copia de la MISMA cotización con otra nota
   const otra = { ...base, ts: new Date().toISOString(), cot: { ...base.cot, huella: 'otra', cliente: 'Cliente Distinto SAS' }, segs: [] };
@@ -14,7 +16,7 @@ const { chromium, nube, sembrarDatos, abrirPC } = require('./comun');
   await page.waitForSelector('.toast', { state: 'detached' });
   const guardarCliente = async cliente => {
     await page.locator('aside .nav', { hasText: 'Cotizaciones' }).click();
-    await page.getByPlaceholder(/Buscar cliente, ID/).fill(cliente);
+    await page.getByPlaceholder(/Buscar en todo/).fill(cliente);
     await page.locator('tbody tr.clic').first().click();
     await page.locator('.modal-pie .btn.pri').click();
     const t = await page.locator('.toast').textContent();

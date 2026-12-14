@@ -478,6 +478,23 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .buscar{position:relative;flex:1 1 240px}
   .buscar svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
   .buscar .inp{width:100%;padding-left:34px}
+  /* Barra de filtros (arriba de cada pestaña) */
+  .filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;margin-bottom:16px}
+  .filtros>.inp{flex:1 1 140px;min-width:0}
+  .filtros .buscar{flex:2 1 260px}
+  /* Productos de la cotización */
+  .producto{display:grid;grid-template-columns:190px minmax(0,1fr) 100px 140px 150px 34px;gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid var(--sep)}
+  .producto:first-child{padding-top:0}
+  .producto .doble{grid-column:span 2}
+  .producto div.campo{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+  @media (max-width:760px){.producto{grid-template-columns:1fr 1fr}.producto .doble{grid-column:auto}}
+  /* Sedes en Ajustes */
+  .sedes-tabla{display:grid;gap:6px;max-height:340px;overflow-y:auto}
+  .sedes-fila{display:grid;grid-template-columns:90px minmax(0,1fr) 150px 34px;gap:8px;align-items:center}
+  .sedes-fila.cab{font-size:12px;color:var(--muted);font-weight:500}
+  .sedes-fila .inp{min-width:0}
+  .seg button:disabled{opacity:.35;cursor:not-allowed}
+  .col.bloqueada{opacity:.45}
   .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
   /* Control segmentado de iOS */
   .seg{display:flex;background:rgba(118,118,128,.12);border-radius:9px;padding:2px;gap:2px}
@@ -610,18 +627,18 @@ const HOJA_INS = 'Instrucciones';
 const COLS_COT = [
   { k: 'id',           h: 'ID',                   w: 11 },
   { k: 'asesora',      h: 'Asesor(a)',            w: 18 },
-  { k: 'sede',         h: 'Sede',                 w: 22 },   // para dónde se cotiza / se vende (cada sede tiene presupuesto)
-  { k: 'fecha',        h: 'Fecha cotización',     w: 14, t: 'fecha' },
-  { k: 'cliente',      h: 'Cliente / Empresa',    w: 28 },
+  { k: 'sede',         h: 'Sede',                 w: 26, a: ['Sucursal', 'Sucurzal'] },   // para dónde se cotiza / se vende (cada sede tiene presupuesto)
+  { k: 'fecha',        h: 'Fecha cotización',     w: 14, t: 'fecha', a: ['Fecha pedido cotizacion'] },
+  { k: 'cliente',      h: 'Cliente / Empresa',    w: 28, a: ['Nombre empresa', 'Empresa', 'Cliente'] },
   { k: 'contacto',     h: 'Contacto',             w: 20 },
-  { k: 'documento',    h: 'Cédula / NIT',         w: 16 },   // obligatorio cuando la cotización se confirma (Ganada)
+  { k: 'documento',    h: 'Cédula / NIT',         w: 16, a: ['NIT', 'Cédula', 'Cedula / NIT'] },   // obligatorio cuando la cotización se confirma (Ganada)
   { k: 'telefono',     h: 'Teléfono',             w: 14 },
   { k: 'correo',       h: 'Correo',               w: 24 },
-  { k: 'tipo',         h: 'Tipo',                 w: 22 },
+  { k: 'tipo',         h: 'Tipo',                 w: 22, a: ['Tipo de ancheta o mercancia'] },
   { k: 'cantidad',     h: 'Cantidad',             w: 10, t: 'num' },
-  { k: 'valorUnit',    h: 'Valor unitario',       w: 14, t: 'num', plata: true },
+  { k: 'valorUnit',    h: 'Valor unitario',       w: 14, t: 'num', plata: true, a: ['Valor'] },
   { k: 'valorGlobal',  h: 'Valor global',         w: 15, t: 'num', plata: true },
-  { k: 'total',        h: 'Total cotizado',       w: 16, t: 'num', plata: true },
+  { k: 'total',        h: 'Total cotizado',       w: 16, t: 'num', plata: true, a: ['Total compra', 'Total'] },
   { k: 'estado',       h: 'Estado',               w: 13 },
   { k: 'respuesta',    h: 'Respuesta del cliente',w: 30 },
   { k: 'proximo',      h: 'Próximo contacto',     w: 14, t: 'fecha' },
@@ -630,6 +647,17 @@ const COLS_COT = [
   { k: 'motivo',       h: 'Motivo pérdida',       w: 15 },
   { k: 'obs',          h: 'Observaciones',        w: 30 },
   { k: 'actualizado',  h: 'Última actualización', w: 16, t: 'fecha' },
+];
+
+// Hoja "Productos": una fila por producto de cada cotización
+const HOJA_PROD = 'Productos';
+const COLS_PROD = [
+  { k: 'idCot',     h: 'ID cotización',          w: 14 },
+  { k: 'tipo',      h: 'Tipo',                   w: 22 },
+  { k: 'desc',      h: 'Producto / descripción', w: 30 },
+  { k: 'cantidad',  h: 'Cantidad',               w: 10, t: 'num' },
+  { k: 'valorUnit', h: 'Valor unitario',         w: 14, t: 'num', plata: true },
+  { k: 'total',     h: 'Total',                  w: 16, t: 'num', plata: true },
 ];
 
 const COLS_SEG = [
@@ -641,16 +669,60 @@ const COLS_SEG = [
   { k: 'por',        h: 'Registrado por',   w: 18 },
 ];
 
+// Solo hay dos tipos de producto (la lógica de la ficha depende de ellos)
+const TIPOS = ['Ancheta personalizada', 'Mercancía'];
+// Sedes iniciales (listado oficial de C.O.). Se editan en "Ajustes".
+const SEDES_DEF = [
+  { codigo: '001', nombre: 'SC PALMIRA CENTRO' },
+  { codigo: '002', nombre: 'SC PALMITEX' },
+  { codigo: '003', nombre: 'SC BUGA ALBERGUE' },
+  { codigo: '004', nombre: 'SC TULUA' },
+  { codigo: '005', nombre: 'SC SANTA ELENA' },
+  { codigo: '006', nombre: 'SC LA PRIMERA' },
+  { codigo: '007', nombre: 'SC LOS PINOS' },
+  { codigo: '008', nombre: 'SC EL LIMONAR' },
+  { codigo: '009', nombre: 'SC EL INGENIO' },
+  { codigo: '010', nombre: 'SC BUGA MERINO' },
+  { codigo: '011', nombre: 'SC VILLAGORGONA' },
+  { codigo: '012', nombre: 'SC BRISAS DE LOS ALAMOS' },
+  { codigo: '013', nombre: 'SC VILLANUEVA' },
+  { codigo: '014', nombre: 'SC ROLDANILLO' },
+  { codigo: '015', nombre: 'SC ZARZAL' },
+  { codigo: '016', nombre: 'SC CAVASA' },
+  { codigo: '017', nombre: 'SC COOTRAEMCALI' },
+  { codigo: '018', nombre: 'SC PANCE' },
+  { codigo: '019', nombre: 'SC CENTENARIO' },
+  { codigo: '020', nombre: 'SC LA 34' },
+  { codigo: '021', nombre: 'SC VILLAGORGONA 20 DE JULIO' },
+  { codigo: '022', nombre: 'SC CIUDAD COUNTRY' },
+  { codigo: '023', nombre: 'SC PUNTO 14' },
+  { codigo: '024', nombre: 'SC PASOANCHO' },
+  { codigo: '603', nombre: 'SC ARTE PANETERO VILLACOLOMBIA' },
+  { codigo: '604', nombre: 'SC ARTE PANETERO YUMBO' },
+  { codigo: '605', nombre: 'SC POLLO CAÑAVERAL GUADALUPE' },
+  { codigo: '', nombre: 'CC SANTIAGO PLAZA CARTAGO' },
+  { codigo: '', nombre: 'CC SANTIAGO PLAZA GUADALUPE' },
+  { codigo: '', nombre: 'CC SANTIAGO PLAZA VILLACOLOMBIA' },
+  { codigo: '', nombre: 'CINEMAS SANTIAGO PLAZA ZARZAL' },
+  { codigo: '', nombre: 'PROCESOS GANADO' },
+  { codigo: '', nombre: 'PRODUCCION PANADERIA CEDI YUMBO' },
+  { codigo: '', nombre: 'SC BODEGA CAVASA' },
+  { codigo: '', nombre: 'SC BODEGA JUANCHITO PICARDIAS' },
+  { codigo: '', nombre: 'SC BUENOS AIRES' },
+  { codigo: '', nombre: 'SC CEDI YUMBO' },
+  { codigo: '', nombre: 'SEDE ADMINISTRATIVA' },
+];
+
 // Valores por defecto de los desplegables (si el Excel no trae la hoja Listas)
 const LISTAS_DEF = {
-  Tipos:    ['Ancheta personalizada', 'Mercancía', 'Armada'],
+  Tipos:    TIPOS,
   Estados:  ['Pendiente', 'En proceso', 'Ganada', 'Perdida'],
   Motivos:  ['Precio', 'Competencia', 'No respondió', 'Otro'],
   Medios:   ['Llamada', 'WhatsApp', 'Correo', 'Visita'],
-  Sedes:    [],   // se llenan en "Ajustes" (o en listas.json)
+  Sedes:    SEDES_DEF,   // { codigo, nombre }; se editan en "Ajustes" (listas.json)
   Asesoras: [],
 };
-// Presupuesto de ventas por sede: { "SC GUADALUPE": 50000000, ... } (se edita en "Ajustes")
+// Presupuesto de ventas por sede: { "006": 50000000, ... } (clave = código; se edita en "Ajustes")
 const PRESUPUESTOS_DEF = {};
 const ESTADOS = LISTAS_DEF.Estados; // los estados son fijos: la lógica depende de ellos
 
@@ -718,9 +790,107 @@ const fFecha = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice
 const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const fMes = ym => (ym === 'Sin fecha' ? ym : `${MESES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
 
-// Total cotizado: cantidad × valor unitario; si falta alguno, el valor global.
-// (Misma regla que la fórmula que se escribe en el Excel.)
-const totalDe = c => (c.cantidad != null && c.valorUnit != null ? c.cantidad * c.valorUnit : (c.valorGlobal || 0));
+/* ---------- Productos de una cotización ----------
+   Una cotización puede llevar varios productos. Cada producto es:
+   - Ancheta personalizada: cantidad × valor unitario (con nombre opcional, ej. "Farolito")
+   - Mercancía: solo el valor total                                            */
+const esMercancia = t => norm(t).includes('mercan');
+// "PERSONALIZADAS", "Armada", "Farolito"… → Ancheta personalizada; "MERCANCIA" → Mercancía
+const normTipo = t => (!String(t ?? '').trim() ? '' : esMercancia(t) ? 'Mercancía' : 'Ancheta personalizada');
+const totalItem = it => (esMercancia(it.tipo)
+  ? (it.valorTotal || 0)
+  : (it.cantidad != null && it.valorUnit != null ? it.cantidad * it.valorUnit : (it.valorTotal || 0)));
+// Productos de la cotización; las antiguas (un solo tipo, cantidad y valor) se convierten en un producto
+function itemsDe(c) {
+  if (Array.isArray(c.items) && c.items.length) return c.items;
+  const tipo = normTipo(c.tipo);
+  const prod = c.cantidad != null && c.valorUnit != null ? c.cantidad * c.valorUnit : null;
+  if (esMercancia(tipo)) return [{ tipo, desc: '', valorTotal: c.valorGlobal || c.total || prod || null }];
+  return [{ tipo, desc: '', cantidad: c.cantidad ?? null, valorUnit: c.valorUnit ?? null, valorTotal: prod == null ? (c.valorGlobal || c.total || null) : null }];
+}
+const totalDe = c => itemsDe(c).reduce((s, it) => s + totalItem(it), 0);
+const tipoDe = c => [...new Set(itemsDe(c).map(it => normTipo(it.tipo)).filter(Boolean))].join(' + ');
+const cantidadDe = c => { const l = itemsDe(c).filter(it => !esMercancia(it.tipo) && it.cantidad != null); return l.length ? l.reduce((s, it) => s + it.cantidad, 0) : null; };
+// Deja la cotización con sus productos y el tipo normalizados
+const normalizarCot = c => { const items = itemsDe(c).map(it => ({ ...it, tipo: normTipo(it.tipo) })); return { ...c, items, tipo: tipoDe({ items }) }; };
+
+/* ---------- Sedes con código y nombre ----------
+   La lista se edita en Ajustes. En la cotización se guarda la "clave" de la sede
+   (su código, o el nombre si no tiene código).                                  */
+const sedeClave = s => s.codigo || s.nombre;
+const sedeEtiqueta = s => (s.codigo ? `${s.codigo} - ${s.nombre}` : s.nombre);
+function normSedes(arr) {
+  return (arr || []).map(x => {
+    if (x && typeof x === 'object') return { codigo: String(x.codigo ?? '').trim(), nombre: String(x.nombre ?? '').trim() };
+    const m = String(x ?? '').match(/^\s*(\d{1,4})\s*-\s*(.+)$/);
+    return m ? { codigo: m[1], nombre: m[2].trim() } : { codigo: '', nombre: String(x ?? '').trim() };
+  }).filter(s => s.nombre);
+}
+// Encuentra la sede por código, nombre o "código - nombre" (tolera "Tulua" por "SC TULUA")
+function buscarSede(valor, sedes) {
+  if (!valor) return null;
+  const n = norm(valor), sinSC = t => norm(t).replace(/^sc /, '');
+  return sedes.find(s => s.codigo && s.codigo === String(valor).trim())
+    || sedes.find(s => norm(s.nombre) === n || norm(sedeEtiqueta(s)) === n)
+    || sedes.find(s => sinSC(s.nombre) === sinSC(valor))
+    || unicaQueContiene(valor, sedes) || null;
+}
+// "ALBERGUE" → "SC BUGA ALBERGUE", "BRISAS" → "SC BRISAS DE LOS ALAMOS": solo si una sola sede tiene esas palabras
+function unicaQueContiene(valor, sedes) {
+  const palabras = norm(valor).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w && w !== 'sc');
+  if (!palabras.length) return null;
+  const l = sedes.filter(s => { const p = norm(s.nombre).replace(/[^a-z0-9 ]/g, ' ').split(' '); return palabras.every(w => p.includes(w)); });
+  return l.length === 1 ? l[0] : null;
+}
+const sedeClaveDe = (valor, sedes) => { const s = buscarSede(valor, sedes); return s ? sedeClave(s) : (valor || ''); };
+const sedeTexto = (valor, sedes) => { const s = buscarSede(valor, sedes); return s ? sedeEtiqueta(s) : (valor || ''); };
+
+/* ---------- Los estados solo avanzan ----------
+   Pendiente → En proceso → Ganada, y desde una abierta también a Perdida.
+   Una cerrada (Ganada o Perdida) ya no cambia.                                  */
+const ORDEN_ESTADO = { 'Pendiente': 0, 'En proceso': 1, 'Ganada': 2, 'Perdida': 2 };
+const puedePasar = (de, a) => de === a || ((de === 'Pendiente' || de === 'En proceso') && ORDEN_ESTADO[a] > ORDEN_ESTADO[de]);
+
+/* ---------- Filtros (los mismos en todas las pestañas) ---------- */
+const FILTROS_VACIOS = { q: '', empresa: '', contacto: '', doc: '', asesora: '', sede: '', tipo: '' };
+function aplicarFiltros(cots, f, sedes) {
+  const nq = norm(f.q), ne = norm(f.empresa), nc = norm(f.contacto);
+  const dDoc = String(f.doc || '').replace(/\D/g, ''), nDoc = norm(f.doc);
+  return cots.filter(c =>
+    (!nq || norm([c.id, c.cliente, c.contacto, c.documento, c.telefono, c.correo, c.respuesta, c.obs, c.asesora, ...itemsDe(c).map(it => it.desc)].join(' ')).includes(nq)) &&
+    (!ne || norm(c.cliente).includes(ne)) &&
+    (!nc || norm(c.contacto).includes(nc)) &&
+    (!f.doc || (dDoc ? String(c.documento || '').replace(/\D/g, '').includes(dDoc) : norm(c.documento).includes(nDoc))) &&
+    (!f.asesora || c.asesora === f.asesora) &&
+    (!f.sede || (f.sede === '__sin' ? !c.sede : sedeClaveDe(c.sede, sedes) === f.sede)) &&
+    (!f.tipo || itemsDe(c).some(it => normTipo(it.tipo) === f.tipo))
+  );
+}
+
+function BarraFiltros({ filtros, setFiltros, asesoras, sedes }) {
+  const set = (k, v) => setFiltros(f => ({ ...f, [k]: v }));
+  const activos = Object.keys(FILTROS_VACIOS).filter(k => filtros[k]).length;
+  return (
+    <div className="card filtros">
+      <div className="buscar"><Icono n="buscar" s={16} /><input className="inp" placeholder="Buscar en todo: cliente, ID, teléfono, producto, comentario…" value={filtros.q} onChange={e => set('q', e.target.value)} /></div>
+      <input className="inp" placeholder="Empresa" value={filtros.empresa} onChange={e => set('empresa', e.target.value)} />
+      <input className="inp" placeholder="Contacto (cliente)" value={filtros.contacto} onChange={e => set('contacto', e.target.value)} />
+      <input className="inp" placeholder="NIT / Cédula" value={filtros.doc} onChange={e => set('doc', e.target.value)} />
+      <select className="inp" value={filtros.asesora} onChange={e => set('asesora', e.target.value)}>
+        <option value="">Todas las asesoras</option>{asesoras.map(a => <option key={a}>{a}</option>)}
+      </select>
+      <select className="inp" value={filtros.sede} onChange={e => set('sede', e.target.value)}>
+        <option value="">Todas las sedes</option>{sedes.map(s => <option key={sedeClave(s)} value={sedeClave(s)}>{sedeEtiqueta(s)}</option>)}
+        <option value="__sin">Sin sede</option>
+      </select>
+      <select className="inp" value={filtros.tipo} onChange={e => set('tipo', e.target.value)}>
+        <option value="">Todos los tipos</option>{TIPOS.map(t => <option key={t}>{t}</option>)}
+      </select>
+      {activos > 0 && <button className="btn peq" onClick={() => setFiltros(FILTROS_VACIOS)}><Icono n="cerrar" s={14} />Quitar filtros ({activos})</button>}
+    </div>
+  );
+}
+
 const esAbierta = c => c.estado === 'Pendiente' || c.estado === 'En proceso';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -784,12 +954,15 @@ function buscarHoja(wb, nombre) {
 
 // Convierte una hoja en lista de objetos usando los encabezados.
 // Busca la fila de encabezados en las primeras 10 filas (la que más coincida).
+// Encabezados que se aceptan para una columna (el oficial y los de los Excel que ya usaban)
+const nombresCol = c => [c.h, ...(c.a || [])].map(norm);
+
 function hojaAObjetos(sh, cols) {
   const aoa = XLSX.utils.sheet_to_json(sh, { header: 1, raw: true, defval: null, blankrows: false });
   let filaEnc = 0, mejor = -1;
   for (let i = 0; i < Math.min(10, aoa.length); i++) {
     const set = new Set((aoa[i] || []).map(norm));
-    const n = cols.filter(c => set.has(norm(c.h))).length;
+    const n = cols.filter(c => nombresCol(c).some(h => set.has(h))).length;
     if (n > mejor) { mejor = n; filaEnc = i; }
   }
   if (mejor < 2) return [];
@@ -801,7 +974,8 @@ function hojaAObjetos(sh, cols) {
     const fila = aoa[r] || [];
     const o = {};
     cols.forEach(c => {
-      const i = idx[norm(c.h)];
+      const h = nombresCol(c).find(x => idx[x] != null);
+      const i = h == null ? null : idx[h];
       const v = i == null ? null : fila[i];
       o[c.k] = c.t === 'fecha' ? aISO(v) : c.t === 'num' ? aNum(v) : aTexto(v);
     });
@@ -814,16 +988,27 @@ function leerLibro(buf) {
   const wb = XLSX.read(buf, { type: 'array' });
 
   // --- Cotizaciones (obligatoria)
-  const shC = buscarHoja(wb, HOJA_COT);
-  if (!shC) throw new Error('El archivo no tiene la hoja "Cotizaciones". Use la plantilla de cotizaciones.');
+  // Hoja "Cotizaciones"; si no existe, la primera hoja (Excel que ya se usaban, ej. "Hoja1")
+  const shC = buscarHoja(wb, HOJA_COT) || wb.Sheets[wb.SheetNames[0]];
+  if (!shC || !hojaAObjetos(shC, COLS_COT).length) throw new Error('No se encontraron cotizaciones: el Excel necesita encabezados como Cliente / Empresa, Cantidad, Valor, Total.');
   // Solo filas con ID o cliente (descarta la fila de TOTAL y las vacías)
   let cots = hojaAObjetos(shC, COLS_COT).filter(c => c.id || c.cliente);
   // Asigna ID a las que no tengan y deja el estado con la escritura correcta
   cots = cots.reduce((acc, c) => {
     const estado = ESTADOS.find(e => norm(e) === norm(c.estado)) || 'Pendiente';
-    acc.push({ ...c, id: c.id || siguienteId(acc.concat(cots)), _sinId: !c.id, estado, total: totalDe(c) });
+    acc.push({ ...c, id: c.id || siguienteId(acc.concat(cots)), _sinId: !c.id, estado });
     return acc;
   }, []);
+  // Productos (si el Excel trae la hoja; si no, cada cotización queda con un producto)
+  const shP = buscarHoja(wb, HOJA_PROD);
+  const prods = shP ? hojaAObjetos(shP, COLS_PROD).filter(x => x.idCot) : [];
+  cots = cots.map(c => {
+    const suyos = prods.filter(x => x.idCot === c.id).map(x => (esMercancia(x.tipo)
+      ? { tipo: 'Mercancía', desc: x.desc, valorTotal: x.total }
+      : { tipo: normTipo(x.tipo) || 'Ancheta personalizada', desc: x.desc, cantidad: x.cantidad, valorUnit: x.valorUnit, valorTotal: x.cantidad == null || x.valorUnit == null ? x.total : null }));
+    const n = normalizarCot(suyos.length ? { ...c, items: suyos } : c);
+    return { ...n, total: totalDe(n) };
+  });
 
   // --- Seguimientos (opcional). Se ignora la fila de ejemplo de la plantilla.
   const shS = buscarHoja(wb, HOJA_SEG);
@@ -844,6 +1029,9 @@ function leerLibro(buf) {
     });
   }
   listas.Estados = ESTADOS;
+  listas.Tipos = TIPOS;
+  listas.Sedes = normSedes(listas.Sedes);
+  if (!listas.Sedes.length) listas.Sedes = SEDES_DEF;
 
   // --- Instrucciones: se conserva el texto tal cual
   const shI = buscarHoja(wb, HOJA_INS);
@@ -886,18 +1074,17 @@ function escribirLibro({ cots, segs, listas, instr }) {
   wsI['!cols'] = [{ wch: 120 }];
   XLSX.utils.book_append_sheet(wb, wsI, HOJA_INS);
 
-  // Cotizaciones + fórmula del total en cada fila
-  const wsC = hojaDesdeObjetos(cots, COLS_COT);
-  const letra = k => XLSX.utils.encode_col(COLS_COT.findIndex(c => c.k === k));
-  const [cI, cJ, cK, cT] = ['cantidad', 'valorUnit', 'valorGlobal', 'total'].map(letra);
-  cots.forEach((c, i) => {
-    const R = i + 2;
-    wsC[`${cT}${R}`] = {
-      t: 'n', v: totalDe(c), z: FMT_PLATA,
-      f: `IF(AND(ISNUMBER(${cI}${R}),ISNUMBER(${cJ}${R})),${cI}${R}*${cJ}${R},IF(ISNUMBER(${cK}${R}),${cK}${R},0))`,
-    };
+  // Cotizaciones: una fila por cotización (tipo, cantidad y total salen de sus productos)
+  const sedes = normSedes(listas.Sedes);
+  const filas = cots.map(c => {
+    const items = itemsDe(c), uno = items.length === 1 && !esMercancia(items[0].tipo) ? items[0] : null;
+    return { ...c, sede: sedeTexto(c.sede, sedes), tipo: tipoDe(c), cantidad: cantidadDe(c), valorUnit: uno ? uno.valorUnit : null, valorGlobal: null, total: totalDe(c) };
   });
-  XLSX.utils.book_append_sheet(wb, wsC, HOJA_COT);
+  XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(filas, COLS_COT), HOJA_COT);
+
+  // Productos: una fila por producto
+  const prods = cots.flatMap(c => itemsDe(c).map(it => ({ idCot: c.id, tipo: normTipo(it.tipo), desc: it.desc, cantidad: esMercancia(it.tipo) ? null : it.cantidad, valorUnit: esMercancia(it.tipo) ? null : it.valorUnit, total: totalItem(it) })));
+  XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(prods, COLS_PROD), HOJA_PROD);
 
   // Seguimientos
   const segsOrden = [...segs].sort((a, b) => (a.idCot + a.fecha).localeCompare(b.idCot + b.fecha));
@@ -907,7 +1094,8 @@ function escribirLibro({ cots, segs, listas, instr }) {
   const claves = Object.keys(LISTAS_DEF);
   const largo = Math.max(...claves.map(k => (listas[k] || []).length));
   const aoaL = [claves];
-  for (let i = 0; i < largo; i++) aoaL.push(claves.map(k => (listas[k] || [])[i] ?? null));
+  const valorLista = (k, i) => { const v = (listas[k] || [])[i]; return v && typeof v === 'object' ? sedeEtiqueta(v) : (v ?? null); };
+  for (let i = 0; i < largo; i++) aoaL.push(claves.map(k => valorLista(k, i)));
   const wsL = XLSX.utils.aoa_to_sheet(aoaL);
   wsL['!cols'] = claves.map(() => ({ wch: 24 }));
   XLSX.utils.book_append_sheet(wb, wsL, HOJA_LIS);
@@ -1107,8 +1295,11 @@ async function escribirRegistro(raiz, reg) {
 async function leerListas(raiz) {
   const l = await leerJSON(raiz, 'listas.json');
   const listas = JSON.parse(JSON.stringify(LISTAS_DEF));
-  if (l) Object.keys(LISTAS_DEF).forEach(k => { if (Array.isArray(l[k]) && (l[k].length || k === 'Asesoras' || k === 'Sedes')) listas[k] = l[k]; });
+  if (l) Object.keys(LISTAS_DEF).forEach(k => { if (Array.isArray(l[k]) && (l[k].length || k === 'Asesoras')) listas[k] = l[k]; });
   listas.Estados = ESTADOS;
+  listas.Tipos = TIPOS;                       // solo dos tipos, siempre
+  listas.Sedes = normSedes(listas.Sedes);     // las antiguas (solo texto) pasan a { codigo, nombre }
+  if (!listas.Sedes.length) listas.Sedes = SEDES_DEF;
   listas.Presupuestos = (l && l.Presupuestos && typeof l.Presupuestos === 'object') ? l.Presupuestos : { ...PRESUPUESTOS_DEF };
   return listas;
 }
@@ -1350,24 +1541,12 @@ function Inicio({ cots, abrir, accionRapida, frio, repetidas }) {
    8. PESTAÑA COTIZACIONES – listado con búsqueda y filtros
    ===================================================================== */
 function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
-  const [q, setQ] = useState('');
-  const [fSede, setFSede] = useState('');
   const [fEstado, setFEstado] = useState('');
-  const [fTipo, setFTipo] = useState('');
-  const [fAses, setFAses] = useState('');
 
-  const asesoras = useMemo(() => [...new Set(cots.map(c => c.asesora).filter(Boolean))].sort(), [cots]);
-
-  const filtradas = useMemo(() => {
-    const nq = norm(q);
-    return cots
-      .filter(c => !fEstado || (fEstado === '__frias' ? frio.esFria(c) : fEstado === '__repetidas' ? repetidas.has(c.id) : c.estado === fEstado))
-      .filter(c => !fTipo || c.tipo === fTipo)
-      .filter(c => !fAses || c.asesora === fAses)
-      .filter(c => !fSede || (fSede === '__sin' ? !c.sede : c.sede === fSede))
-      .filter(c => !nq || norm([c.id, c.cliente, c.contacto, c.documento, c.telefono, c.respuesta, c.obs].join(' ')).includes(nq))
-      .sort((a, b) => b.id.localeCompare(a.id)); // las más nuevas primero
-  }, [cots, q, fEstado, fTipo, fAses, fSede, repetidas]);
+  const filtradas = useMemo(() => cots
+    .filter(c => !fEstado || (fEstado === '__frias' ? frio.esFria(c) : fEstado === '__repetidas' ? repetidas.has(c.id) : c.estado === fEstado))
+    .sort((a, b) => b.id.localeCompare(a.id)), // las más nuevas primero
+  [cots, fEstado, frio, repetidas]);
 
   const totCot = filtradas.reduce((s, c) => s + totalDe(c), 0);
   const totFac = filtradas.reduce((s, c) => s + (c.estado === 'Ganada' ? c.valorFactura || 0 : 0), 0);
@@ -1375,22 +1554,12 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
   return (
     <div className="card">
       <div className="fila" style={{ marginBottom: 12 }}>
-        <div className="buscar"><Icono n="buscar" s={16} /><input className="inp" placeholder="Buscar cliente, ID, teléfono, comentario…" value={q} onChange={e => setQ(e.target.value)} /></div>
         <select className="inp" value={fEstado} onChange={e => setFEstado(e.target.value)}>
           <option value="">Todos los estados</option>{ESTADOS.map(x => <option key={x}>{x}</option>)}
           <option value="__frias">Solo frías</option>
           <option value="__repetidas">Posibles repetidas</option>
         </select>
-        <select className="inp" value={fTipo} onChange={e => setFTipo(e.target.value)}>
-          <option value="">Todos los tipos</option>{listas.Tipos.map(x => <option key={x}>{x}</option>)}
-        </select>
-        <select className="inp" value={fAses} onChange={e => setFAses(e.target.value)}>
-          <option value="">Todas las asesoras</option>{asesoras.map(x => <option key={x}>{x}</option>)}
-        </select>
-        <select className="inp" value={fSede} onChange={e => setFSede(e.target.value)}>
-          <option value="">Todas las sedes</option>{listas.Sedes.map(x => <option key={x}>{x}</option>)}
-          <option value="__sin">Sin sede</option>
-        </select>
+        <span style={{ flex: 1 }} />
         <button className="btn lima" onClick={nueva}><Icono n="mas" s={16} />Nueva cotización</button>
       </div>
       <div className="tabla-wrap">
@@ -1407,11 +1576,11 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
               <tr key={c.id} className="clic" onClick={() => abrir(c.id)}>
                 <td className="muted">{c.id}</td>
                 <td>{fFecha(c.fecha)}</td>
-                <td><b>{c.cliente}</b>{c.respuesta && <div className="muted" style={{ fontSize: 12 }}>{c.respuesta}</div>}<TagRepetida c={c} repetidas={repetidas} /></td>
+                <td><b>{c.cliente}</b>{c.contacto && <span className="muted"> · {c.contacto}</span>}{c.respuesta && <div className="muted" style={{ fontSize: 12 }}>{c.respuesta}</div>}<TagRepetida c={c} repetidas={repetidas} /></td>
                 <td>{c.asesora || <span className="muted">—</span>}</td>
-                <td>{c.sede || <span className="muted">—</span>}</td>
-                <td>{c.tipo}</td>
-                <td className="num">{c.cantidad ?? '—'}</td>
+                <td>{sedeTexto(c.sede, listas.Sedes) || <span className="muted">—</span>}</td>
+                <td>{c.tipo}{itemsDe(c).length > 1 && <div className="muted" style={{ fontSize: 12 }}>{itemsDe(c).length} productos</div>}</td>
+                <td className="num">{cantidadDe(c) ?? '—'}</td>
                 <td className="num">{plata(totalDe(c))}</td>
                 <td><Badge estado={c.estado} /><div><TagFria c={c} frio={frio} /></div></td>
                 <td><ProximoTxt c={c} /></td>
@@ -1440,7 +1609,9 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
    ===================================================================== */
 function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, accionInicial, onGuardar, onEliminar, onCerrar, onAbrirOtra }) {
   const esNueva = cot._nueva;
-  const [d, setD] = useState(() => ({ ...cot }));
+  const estadoInicial = cot.estado || 'Pendiente';   // los estados solo avanzan desde aquí
+  const abierta = esAbierta({ estado: estadoInicial });
+  const [d, setD] = useState(() => ({ ...cot, items: itemsDe(cot).map(it => ({ ...it })), sede: sedeClaveDe(cot.sede, listas.Sedes) }));
   const [bit, setBit] = useState(() => [...segsCot]);
   const [nota, setNota] = useState({ fecha: hoyISO(), medio: listas.Medios[0] || 'Llamada', comentario: '', proximo: '' });
   const [error, setError] = useState('');
@@ -1449,7 +1620,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
   const [forzar, setForzar] = useState(null);   // 'conflicto' | 'repetida': el siguiente "Guardar" confirma
   const [guardandoFicha, setGuardandoFicha] = useState(false);
 
-  // Cotizaciones de otras asesoras que parecen del mismo cliente (se recalcula al escribir)
+  // Cotizaciones que parecen del mismo cliente (se recalcula al escribir)
   const parecidas = useMemo(() => buscarParecidas(d, todas), [d.cliente, d.contacto, d.telefono, d.correo, d.documento, todas]);
 
   // Respuesta rápida: actualiza el borrador y agrega la nota a la bitácora
@@ -1467,10 +1638,15 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
   }
 
   // Si la ficha se abrió desde un botón rápido o desde el tablero, aplica esa acción al abrir
-  useEffect(() => { if (accionInicial) accion(accionInicial); }, []);
+  useEffect(() => { if (accionInicial && abierta) accion(accionInicial); }, []);
 
   const set = (k, v) => setD(prev => ({ ...prev, [k]: v }));
   const setNum = k => e => set(k, e.target.value === '' ? null : Number(e.target.value));
+  // Productos
+  const setItem = (i, k, v) => setD(prev => ({ ...prev, items: prev.items.map((it, j) => (j === i ? { ...it, [k]: v } : it)) }));
+  const numItem = (i, k) => e => setItem(i, k, e.target.value === '' ? null : Number(e.target.value));
+  const agregarItem = () => setD(prev => ({ ...prev, items: [...prev.items, { tipo: prev.items[prev.items.length - 1]?.tipo || '', desc: '', cantidad: null, valorUnit: null, valorTotal: null }] }));
+  const quitarItem = i => setD(prev => ({ ...prev, items: prev.items.filter((_, j) => j !== i) }));
   const total = totalDe(d);
 
   // Agrega una entrada a la bitácora y actualiza la cotización con lo dicho
@@ -1487,12 +1663,24 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
     setError('');
   }
 
+  // Revisa los productos: devuelve el error o null
+  function errorProductos() {
+    if (!d.items.length) return 'Agregue al menos un producto.';
+    for (const [i, it] of d.items.entries()) {
+      const n = d.items.length > 1 ? ` (producto ${i + 1})` : '';
+      if (!it.tipo) return 'Escoja el tipo' + n + ': Ancheta personalizada o Mercancía.';
+      if (esMercancia(it.tipo) && !(it.valorTotal > 0)) return 'Escriba el valor total de la mercancía' + n + '.';
+      if (!esMercancia(it.tipo) && !(it.cantidad > 0 && it.valorUnit > 0)) return 'Escriba la cantidad y el valor unitario de la ancheta' + n + '.';
+    }
+    return null;
+  }
+
   // Valida y entrega el borrador a la App, que lo escribe en la carpeta compartida
   async function guardar() {
     if (!d.cliente?.trim()) return setError('Falta el cliente / empresa.');
-    if (!d.tipo) return setError('Falta el tipo.');
-    if (!total) return setError('Falta el valor: cantidad y valor unitario, o el valor global.');
+    const ep = errorProductos(); if (ep) return setError(ep);
     if (listas.Sedes.length && !d.sede) return setError('Escoja la sede para donde se cotiza.');
+    if (!puedePasar(estadoInicial, d.estado)) return setError('Los estados solo avanzan: no se puede volver a ' + d.estado + '.');
     if (d.estado === 'Ganada' && !d.valorFactura) return setError('Si la cotización se ganó, escriba el valor de la factura.');
     // Confirmadas: se necesitan nombre con apellido y cédula o NIT
     if (d.estado === 'Ganada' && palabrasDe(d.contacto || d.cliente).length < 2) return setError('Cotización confirmada: escriba nombre y apellido del cliente (campo Contacto).');
@@ -1504,8 +1692,13 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
       setForzar('repetida');
       return setError(`${segura.p.motivo} que ${segura.o.id} (${segura.o.asesora || 'sin asesora'}). Revise abajo; si es otra cotización, dé "Guardar de todas formas".`);
     }
+    // Productos limpios: la mercancía solo lleva valor total; la ancheta, cantidad y valor unitario
+    const items = d.items.map(it => (esMercancia(it.tipo)
+      ? { tipo: 'Mercancía', desc: (it.desc || '').trim(), valorTotal: it.valorTotal }
+      : { tipo: 'Ancheta personalizada', desc: (it.desc || '').trim(), cantidad: it.cantidad, valorUnit: it.valorUnit }));
+    const final = { ...d, items, cliente: d.cliente.trim(), tipo: tipoDe({ items }), cantidad: cantidadDe({ items }), valorUnit: null, valorGlobal: null, total, actualizado: hoyISO() };
     setGuardandoFicha(true);
-    const r = await onGuardar({ ...d, cliente: d.cliente.trim(), total, actualizado: hoyISO() }, bit, { forzar: forzar === 'conflicto' });
+    const r = await onGuardar(final, bit, { forzar: forzar === 'conflicto' });
     setGuardandoFicha(false);
     if (r && r.conflicto) {
       // Otra persona guardó esta misma cotización después de que se abrió la ficha
@@ -1515,6 +1708,8 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
   }
 
   const atajo = n => set('proximo', sumarDias(hoyISO(), n));
+  // Si la cotización tiene una sede escrita a mano que no está en la lista, se muestra igual
+  const sedeSuelta = d.sede && !buscarSede(d.sede, listas.Sedes) ? d.sede : null;
 
   return (
     <div className="fondo" onMouseDown={e => e.target === e.currentTarget && onCerrar()}>
@@ -1530,13 +1725,16 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
 
         <div className="modal-cuerpo">
           {/* --- Respuesta rápida: lo primero que se ve en una cotización existente --- */}
-          {!esNueva && (
+          {!esNueva && (abierta || d.estado === 'Ganada' || d.estado === 'Perdida') && (
             <section className="card" style={{ background: '#f6fbef', borderColor: '#cfe5c5' }}>
-              <h3>¿Qué pasó con el cliente?</h3>
-              <Rapidas grande onAccion={accion} />
+              <h3>{abierta ? '¿Qué pasó con el cliente?' : 'Resultado'}</h3>
+              {abierta && <Rapidas grande onAccion={accion} />}
               {d.estado === 'Ganada' && (
-                <div className="form" style={{ marginTop: 12 }}>
-                  <label className="campo">Valor factura *<input type="number" min="0" value={d.valorFactura ?? ''} onChange={setNum('valorFactura')} /></label>
+                <div className="form" style={{ marginTop: abierta ? 12 : 0 }}>
+                  <label className="campo">Valor factura *
+                    <input type="number" min="0" value={d.valorFactura ?? ''} onChange={setNum('valorFactura')} />
+                    <button className="btn peq" onClick={() => set('valorFactura', total)}>Igual a lo cotizado</button>
+                  </label>
                   <label className="campo">Fecha factura<input type="date" value={d.fechaFactura || ''} onChange={e => set('fechaFactura', e.target.value || null)} /></label>
                   {/* Datos que solo se piden cuando el cliente confirma */}
                   <label className="campo">Nombre y apellido del cliente *<input value={d.contacto || ''} onChange={e => set('contacto', e.target.value)} placeholder="Gabriela Ruiz Pérez" /></label>
@@ -1544,7 +1742,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
                 </div>
               )}
               {d.estado === 'Perdida' && (
-                <div className="form" style={{ marginTop: 12 }}>
+                <div className="form" style={{ marginTop: abierta ? 12 : 0 }}>
                   <label className="campo">Motivo de pérdida *
                     <select value={d.motivo || ''} onChange={e => set('motivo', e.target.value)}>
                       <option value="">Escoger…</option>{listas.Motivos.map(m => <option key={m}>{m}</option>)}
@@ -1596,50 +1794,61 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
                 <datalist id="lista-asesoras">{asesorasConocidas.map(a => <option key={a} value={a} />)}</datalist>
               </label>
               <label className="campo">Sede (para dónde se cotiza){listas.Sedes.length ? ' *' : ''}
-                {listas.Sedes.length
-                  ? <select value={d.sede || ''} onChange={e => set('sede', e.target.value)}>
-                      <option value="">Escoger…</option>{listas.Sedes.map(x => <option key={x}>{x}</option>)}
-                    </select>
-                  : <input value={d.sede || ''} onChange={e => set('sede', e.target.value)} placeholder="Cargue las sedes en Ajustes" />}
-              </label>
-              <label className="campo">Fecha cotización<input type="date" value={d.fecha || ''} onChange={e => set('fecha', e.target.value || null)} /></label>
-              <label className="campo">Tipo *
-                <select value={d.tipo || ''} onChange={e => set('tipo', e.target.value)}>
-                  <option value="">Escoger…</option>{listas.Tipos.map(t => <option key={t}>{t}</option>)}
+                <select value={d.sede || ''} onChange={e => set('sede', e.target.value)}>
+                  <option value="">Escoger…</option>
+                  {sedeSuelta && <option value={sedeSuelta}>{sedeSuelta} (no está en la lista)</option>}
+                  {listas.Sedes.map(s => <option key={sedeClave(s)} value={sedeClave(s)}>{sedeEtiqueta(s)}</option>)}
                 </select>
               </label>
-              <label className="campo">Cantidad<input type="number" min="0" value={d.cantidad ?? ''} onChange={setNum('cantidad')} /></label>
-              <label className="campo">Valor unitario<input type="number" min="0" value={d.valorUnit ?? ''} onChange={setNum('valorUnit')} /></label>
-              <label className="campo" title="Solo si la cotización viene en un total, sin valor unitario">
-                Valor global (si no hay unitario)
-                <input type="number" min="0" value={d.valorGlobal ?? ''} onChange={setNum('valorGlobal')}
-                  disabled={d.cantidad != null && d.valorUnit != null} />
-              </label>
-              <label className="campo">Total cotizado<div className="total-box">{plata(total)}</div></label>
+              <label className="campo">Fecha cotización<input type="date" value={d.fecha || ''} onChange={e => set('fecha', e.target.value || null)} /></label>
             </div>
           </section>
 
-          {/* --- Estado y resultado --- */}
+          {/* --- Productos: uno o varios --- */}
+          <section>
+            <h3>Productos</h3>
+            <div className="productos">
+              {d.items.map((it, i) => (
+                <div className="producto" key={i}>
+                  <label className="campo">Tipo *
+                    <select value={it.tipo || ''} onChange={e => setItem(i, 'tipo', e.target.value)}>
+                      <option value="">Escoger…</option>{TIPOS.map(t => <option key={t}>{t}</option>)}
+                    </select>
+                  </label>
+                  <label className="campo">Producto / descripción
+                    <input value={it.desc || ''} onChange={e => setItem(i, 'desc', e.target.value)} placeholder={esMercancia(it.tipo) ? 'Ej: mercado, licores…' : 'Ej: Farolito, Ancheta navideña #3'} />
+                  </label>
+                  {esMercancia(it.tipo)
+                    ? <label className="campo doble">Valor total *<input type="number" min="0" value={it.valorTotal ?? ''} onChange={numItem(i, 'valorTotal')} /></label>
+                    : <>
+                        <label className="campo">Cantidad *<input type="number" min="0" value={it.cantidad ?? ''} onChange={numItem(i, 'cantidad')} /></label>
+                        <label className="campo">Valor unitario *<input type="number" min="0" value={it.valorUnit ?? ''} onChange={numItem(i, 'valorUnit')} /></label>
+                      </>}
+                  <div className="campo">Total<div className="total-box">{plata(totalItem(it))}</div></div>
+                  {d.items.length > 1
+                    ? <button className="btn icono" title="Quitar este producto" onClick={() => quitarItem(i)}><Icono n="papelera" s={15} /></button>
+                    : <span />}
+                </div>
+              ))}
+            </div>
+            <div className="fila" style={{ justifyContent: 'space-between', marginTop: 12 }}>
+              <button className="btn peq" onClick={agregarItem}><Icono n="mas" s={14} />Agregar producto</button>
+              <span className="fila">Total cotizado <span className="total-box">{plata(total)}</span></span>
+            </div>
+          </section>
+
+          {/* --- Estado y seguimiento --- */}
           <section>
             <h3>Estado</h3>
-            <div className="seg" style={{ marginBottom: 12 }}>
-              {ESTADOS.map(e => <button key={e} className={d.estado === e ? 'on' : ''} onClick={() => set('estado', e)}>{e}</button>)}
-            </div>
+            {esNueva
+              ? <div className="muted" style={{ marginBottom: 12, fontSize: 14 }}>La cotización nueva queda en <Badge estado="Pendiente" />. El estado avanza cuando se registra lo que dice el cliente.</div>
+              : <div className="seg" style={{ marginBottom: 12 }}>
+                  {ESTADOS.map(e => (
+                    <button key={e} className={d.estado === e ? 'on' : ''} disabled={!puedePasar(estadoInicial, e)}
+                      title={puedePasar(estadoInicial, e) ? '' : 'Los estados solo avanzan'} onClick={() => set('estado', e)}>{e}</button>
+                  ))}
+                </div>}
             <div className="form">
-              {/* En una cotización existente, factura y motivo se llenan arriba ("¿Qué pasó con el cliente?") */}
-              {d.estado === 'Ganada' && esNueva && <>
-                <label className="campo">Fecha factura<input type="date" value={d.fechaFactura || ''} onChange={e => set('fechaFactura', e.target.value || null)} /></label>
-                <label className="campo">Valor factura *
-                  <input type="number" min="0" value={d.valorFactura ?? ''} onChange={setNum('valorFactura')} />
-                  <button className="btn peq" onClick={() => set('valorFactura', total)}>Igual a lo cotizado</button>
-                </label>
-              </>}
-              {d.estado === 'Perdida' && esNueva &&
-                <label className="campo">Motivo de pérdida *
-                  <select value={d.motivo || ''} onChange={e => set('motivo', e.target.value)}>
-                    <option value="">Escoger…</option>{listas.Motivos.map(m => <option key={m}>{m}</option>)}
-                  </select>
-                </label>}
               {esAbierta(d) &&
                 <label className="campo">Próximo contacto
                   <input type="date" value={d.proximo || ''} onChange={e => set('proximo', e.target.value || null)} />
@@ -1711,19 +1920,14 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
    Pasar a Pendiente / En proceso es directo. Pasar a Ganada o Perdida
    abre la ficha para confirmar el valor de factura o el motivo.
    ===================================================================== */
-function Tablero({ cots, abrir, cambiarEstado, frio, repetidas }) {
-  const [q, setQ] = useState('');
-  const [fAses, setFAses] = useState('');
+function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas }) {
   const [sobre, setSobre] = useState(null); // columna resaltada mientras se arrastra
-
-  const asesoras = useMemo(() => [...new Set(cots.map(c => c.asesora).filter(Boolean))].sort(), [cots]);
-  const nq = norm(q);
-  const lista = cots.filter(c => (!fAses || c.asesora === fAses) && (!nq || norm(c.cliente + ' ' + c.id).includes(nq)));
+  const [arrastrada, setArrastrada] = useState(null); // estado de la tarjeta que se arrastra
 
   // Al soltar una tarjeta en otra columna
   function soltar(ev, estado) {
     ev.preventDefault();
-    setSobre(null);
+    setSobre(null); setArrastrada(null);
     const id = ev.dataTransfer.getData('text/plain');
     const c = cots.find(x => x.id === id);
     if (c && c.estado !== estado) cambiarEstado(id, estado);
@@ -1731,20 +1935,15 @@ function Tablero({ cots, abrir, cambiarEstado, frio, repetidas }) {
 
   return (
     <div className="grid">
-      <div className="fila">
-        <div className="buscar"><Icono n="buscar" s={16} /><input className="inp" placeholder="Buscar cliente o ID…" value={q} onChange={e => setQ(e.target.value)} /></div>
-        <select className="inp" value={fAses} onChange={e => setFAses(e.target.value)}>
-          <option value="">Todas las asesoras</option>{asesoras.map(a => <option key={a}>{a}</option>)}
-        </select>
-        <span className="muted" style={{ fontSize: 12 }}>Arrastre una tarjeta a otra columna para cambiar su estado.</span>
-      </div>
+      <span className="muted" style={{ fontSize: 12 }}>Arrastre una tarjeta a otra columna para avanzar su estado (los estados solo avanzan).</span>
       <div className="tablero">
         {ESTADOS.map(e => {
           // Abiertas: primero las que hay que llamar antes. Cerradas: las más recientes primero.
-          const cs = lista.filter(c => c.estado === e).sort((a, b) =>
+          const cs = cots.filter(c => c.estado === e).sort((a, b) =>
             esAbierta(a) ? (a.proximo || '9999').localeCompare(b.proximo || '9999') : (b.actualizado || '').localeCompare(a.actualizado || ''));
+          const noSePuede = arrastrada && !puedePasar(arrastrada, e);
           return (
-            <div key={e} className={'col' + (sobre === e ? ' sobre' : '')}
+            <div key={e} className={'col' + (sobre === e && !noSePuede ? ' sobre' : '') + (noSePuede ? ' bloqueada' : '')}
               onDragOver={ev => { ev.preventDefault(); setSobre(e); }}
               onDragLeave={ev => { if (!ev.currentTarget.contains(ev.relatedTarget)) setSobre(null); }}
               onDrop={ev => soltar(ev, e)}>
@@ -1753,14 +1952,15 @@ function Tablero({ cots, abrir, cambiarEstado, frio, repetidas }) {
                 <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>{plataCorta(cs.reduce((s, c) => s + (e === 'Ganada' ? c.valorFactura || 0 : totalDe(c)), 0))}</span>
               </div>
               {cs.map(c => (
-                <div key={c.id} className="tarjeta" draggable
-                  onDragStart={ev => ev.dataTransfer.setData('text/plain', c.id)}
+                <div key={c.id} className="tarjeta" draggable={esAbierta(c)}
+                  onDragStart={ev => { ev.dataTransfer.setData('text/plain', c.id); setArrastrada(c.estado); }}
+                  onDragEnd={() => { setArrastrada(null); setSobre(null); }}
                   onClick={() => abrir(c.id)}>
                   <div className="fila" style={{ justifyContent: 'space-between' }}>
                     <b>{c.cliente}</b><span className="muted" style={{ fontSize: 11 }}>{c.id}</span>
                   </div>
                   <div style={{ fontWeight: 600, marginTop: 2 }}>{plata(e === 'Ganada' ? c.valorFactura : totalDe(c))}</div>
-                  <div className="det">{c.tipo}{c.cantidad ? ` · ${c.cantidad} und.` : ''}{c.sede ? ` · ${c.sede}` : ''}</div>
+                  <div className="det">{c.tipo}{cantidadDe(c) ? ` · ${cantidadDe(c)} und.` : ''}{c.sede ? ` · ${sedeTexto(c.sede, listas.Sedes)}` : ''}</div>
                   <div className="det">
                     {c.asesora || 'Sin asesor(a)'}
                     {esAbierta(c) && c.proximo && <> · llamar <ProximoTxt c={c} /></>}
@@ -1846,66 +2046,74 @@ function PanelRespaldos({ raiz, eliminadas, onRecuperar, onRestaurarTodo, onCerr
    Lo que se cambia aquí se guarda en listas.json y lo ven todas.
    ===================================================================== */
 function PanelAjustes({ listas, onGuardar, onCerrar }) {
-  // Cada lista se edita como texto: un valor por línea
+  const P = listas.Presupuestos || {};
+  // Sedes: una fila por sede (código, nombre y presupuesto)
+  const [sedes, setSedes] = useState(() => listas.Sedes.map(s => ({ ...s, ppto: P[sedeClave(s)] ?? P[s.nombre] ?? P[sedeEtiqueta(s)] ?? '', _k: uid() })));
   const aTexto = arr => (arr || []).join('\n');
-  const [txt, setTxt] = useState(() => ({ Sedes: aTexto(listas.Sedes), Tipos: aTexto(listas.Tipos), Motivos: aTexto(listas.Motivos), Medios: aTexto(listas.Medios) }));
-  const [ppto, setPpto] = useState(() => ({ ...(listas.Presupuestos || {}) }));
+  const [txt, setTxt] = useState(() => ({ Motivos: aTexto(listas.Motivos), Medios: aTexto(listas.Medios) }));
+  const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const lineas = t => [...new Set(t.split('\n').map(x => x.trim()).filter(Boolean))];
-  const sedes = lineas(txt.Sedes);
+  const setSede = (k, campo, v) => setSedes(l => l.map(s => (s._k === k ? { ...s, [campo]: v } : s)));
 
   async function guardar() {
-    const nuevas = { ...listas, Sedes: sedes, Tipos: lineas(txt.Tipos), Motivos: lineas(txt.Motivos), Medios: lineas(txt.Medios) };
-    if (!nuevas.Tipos.length || !nuevas.Motivos.length || !nuevas.Medios.length) return alert('Tipos, motivos y medios no pueden quedar vacíos.');
-    // Solo se guardan presupuestos de sedes que siguen en la lista
-    nuevas.Presupuestos = Object.fromEntries(sedes.filter(x => Number(ppto[x]) > 0).map(x => [x, Number(ppto[x])]));
-    setGuardando(true);
+    const limpias = sedes.map(s => ({ codigo: String(s.codigo || '').trim(), nombre: String(s.nombre || '').trim().toUpperCase(), ppto: s.ppto })).filter(s => s.codigo || s.nombre);
+    if (limpias.some(s => !s.nombre)) return setError('Hay una sede con código pero sin nombre.');
+    const repetido = (arr) => arr.find((x, i) => x && arr.indexOf(x) !== i);
+    const codRep = repetido(limpias.map(s => s.codigo)), nomRep = repetido(limpias.map(s => norm(s.nombre)));
+    if (codRep) return setError(`El código ${codRep} está repetido.`);
+    if (nomRep) return setError(`La sede "${nomRep.toUpperCase()}" está repetida.`);
+    const nuevas = { ...listas, Sedes: limpias.map(({ codigo, nombre }) => ({ codigo, nombre })), Motivos: lineas(txt.Motivos), Medios: lineas(txt.Medios) };
+    if (!nuevas.Motivos.length || !nuevas.Medios.length) return setError('Motivos y medios no pueden quedar vacíos.');
+    nuevas.Presupuestos = Object.fromEntries(limpias.filter(s => Number(s.ppto) > 0).map(s => [sedeClave(s), Number(s.ppto)]));
+    setError(''); setGuardando(true);
     await onGuardar(nuevas);
     setGuardando(false);
   }
 
-  const Caja = ({ k, titulo, ayuda }) => (
-    <label className="campo">{titulo}
-      <textarea rows={k === 'Sedes' ? 8 : 4} value={txt[k]} onChange={e => setTxt({ ...txt, [k]: e.target.value })} placeholder={ayuda} />
-    </label>
-  );
-
   return (
     <div className="fondo" onMouseDown={e => e.target === e.currentTarget && onCerrar()}>
-      <div className="modal" style={{ width: 'min(760px,100%)' }}>
+      <div className="modal" style={{ width: 'min(820px,100%)' }}>
         <div className="modal-cab">
           <Icono n="ajustes" /><span className="titulo">Ajustes</span>
           <span style={{ flex: 1 }} />
           <button className="btn icono" onClick={onCerrar} title="Cerrar"><Icono n="cerrar" s={16} /></button>
         </div>
         <div className="modal-cuerpo">
-          <div className="muted" style={{ fontSize: 13 }}>Escriba un valor por línea. Los cambios los ven todas las asesoras.</div>
+          <div className="muted" style={{ fontSize: 13 }}>Los cambios los ven todas las asesoras.</div>
           <section>
-            <h3>Sedes</h3>
-            {Caja({ k: 'Sedes', titulo: 'Sedes (para dónde se cotiza o se vende)', ayuda: 'SC GUADALUPE\nSC TRIALTO\n…' })}
+            <div className="fila" style={{ marginBottom: 8 }}>
+              <h3 style={{ margin: 0 }}>Sedes ({sedes.length})</h3>
+              <span style={{ flex: 1 }} />
+              <button className="btn peq" onClick={() => setSedes(l => [...l, { codigo: '', nombre: '', ppto: '', _k: uid() }])}><Icono n="mas" s={14} />Agregar sede</button>
+            </div>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Código y nombre de cada sede. El presupuesto de ventas es opcional (sirve para el cumplimiento en Analítica).</div>
+            <div className="sedes-tabla">
+              <div className="sedes-fila cab"><span>Código</span><span>Nombre</span><span>Presupuesto</span><span /></div>
+              {sedes.map(s => (
+                <div className="sedes-fila" key={s._k}>
+                  <input className="inp" value={s.codigo} onChange={e => setSede(s._k, 'codigo', e.target.value)} placeholder="006" />
+                  <input className="inp" value={s.nombre} onChange={e => setSede(s._k, 'nombre', e.target.value)} placeholder="SC LA PRIMERA" />
+                  <input className="inp" type="number" min="0" value={s.ppto} onChange={e => setSede(s._k, 'ppto', e.target.value)} placeholder="$" />
+                  <button className="btn icono" title="Quitar sede" onClick={() => setSedes(l => l.filter(x => x._k !== s._k))}><Icono n="papelera" s={15} /></button>
+                </div>
+              ))}
+            </div>
           </section>
-          {sedes.length > 0 && (
-            <section>
-              <h3>Presupuesto de ventas por sede (opcional)</h3>
-              <div className="form">
-                {sedes.map(x => (
-                  <label key={x} className="campo">{x}
-                    <input type="number" min="0" value={ppto[x] ?? ''} onChange={e => setPpto({ ...ppto, [x]: e.target.value })} placeholder="$ presupuesto" />
-                  </label>
-                ))}
-              </div>
-            </section>
-          )}
           <section>
-            <h3>Otras listas</h3>
+            <h3>Otras listas (un valor por línea)</h3>
             <div className="form">
-              {Caja({ k: 'Tipos', titulo: 'Tipos de cotización' })}
-              {Caja({ k: 'Motivos', titulo: 'Motivos de pérdida' })}
-              {Caja({ k: 'Medios', titulo: 'Medios de contacto' })}
+              <label className="campo">Motivos de pérdida
+                <textarea rows={4} value={txt.Motivos} onChange={e => setTxt({ ...txt, Motivos: e.target.value })} />
+              </label>
+              <label className="campo">Medios de contacto
+                <textarea rows={4} value={txt.Medios} onChange={e => setTxt({ ...txt, Medios: e.target.value })} />
+              </label>
             </div>
           </section>
         </div>
         <div className="modal-pie">
+          {error && <span style={{ color: 'var(--rojo)', marginRight: 'auto' }}>{error}</span>}
           <button className="btn" onClick={onCerrar}>Cancelar</button>
           <button className="btn pri" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar ajustes'}</button>
         </div>
@@ -1968,16 +2176,9 @@ function TablaGrupo({ titulo, filas, fmtClave = x => x, presupuestos }) {
 }
 
 function Analitica({ cots, listas, onDescargarExcel }) {
-  const [fAses, setFAses] = useState('');
-  const [fSede, setFSede] = useState('');
-  const [fTipo, setFTipo] = useState('');
-  // Todas las cotizaciones de la carpeta compartida (de todas las asesoras)
-  const todas = cots;
-
-  const asesoras = [...new Set(todas.map(c => c.asesora).filter(Boolean))].sort();
-  const tipos = [...new Set(todas.map(c => c.tipo).filter(Boolean))].sort();
-  const sedes = [...new Set([...listas.Sedes, ...todas.map(c => c.sede).filter(Boolean)])];
-  const lista = todas.filter(c => (!fAses || c.asesora === fAses) && (!fTipo || c.tipo === fTipo) && (!fSede || c.sede === fSede));
+  // Llegan ya filtradas con la barra de filtros (de todas las asesoras de la carpeta)
+  const lista = cots;
+  const sedes = listas.Sedes;
 
   // --- Indicadores generales
   const suma = (arr, f) => arr.reduce((s, c) => s + f(c), 0);
@@ -1996,24 +2197,17 @@ function Analitica({ cots, listas, onDescargarExcel }) {
   const maxEstado = Math.max(1, ...porEstado.map(x => x.v));
   const motivos = agrupar(perdidas, c => c.motivo || 'Sin motivo').sort((a, b) => b.n - a.n);
 
+  // Presupuesto por sede (clave = código o nombre; acepta los guardados con el nombre)
+  const P = listas.Presupuestos || {};
+  const presupuestos = {};
+  sedes.forEach(s => { const v = P[sedeClave(s)] ?? P[s.nombre] ?? P[sedeEtiqueta(s)]; if (v > 0) presupuestos[sedeClave(s)] = v; });
+
   return (
     <div className="grid">
-      {/* Filtros */}
-      <div className="card">
-        <div className="fila">
-          <b>Todas las asesoras de la carpeta compartida</b>
-          <span style={{ flex: 1 }} />
-          <select className="inp" value={fAses} onChange={e => setFAses(e.target.value)}>
-            <option value="">Todas las asesoras</option>{asesoras.map(a => <option key={a}>{a}</option>)}
-          </select>
-          <select className="inp" value={fTipo} onChange={e => setFTipo(e.target.value)}>
-            <option value="">Todos los tipos</option>{tipos.map(a => <option key={a}>{a}</option>)}
-          </select>
-          <select className="inp" value={fSede} onChange={e => setFSede(e.target.value)}>
-            <option value="">Todas las sedes</option>{sedes.map(a => <option key={a}>{a}</option>)}
-          </select>
-          <button className="btn" onClick={onDescargarExcel}><Icono n="bajar" s={16} />Descargar Excel</button>
-        </div>
+      <div className="fila">
+        <span className="muted" style={{ fontSize: 13 }}>Todas las asesoras de la carpeta compartida. Use los filtros de arriba para ver una asesora, sede, tipo o cliente.</span>
+        <span style={{ flex: 1 }} />
+        <button className="btn" onClick={onDescargarExcel}><Icono n="bajar" s={16} />Descargar Excel</button>
       </div>
 
       {/* KPIs principales */}
@@ -2056,7 +2250,8 @@ function Analitica({ cots, listas, onDescargarExcel }) {
 
       <div className="muted" style={{ fontSize: 12 }}>Barras: verde oscuro = cotizado · verde lima = vendido.</div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(480px,1fr))' }}>
-        <TablaGrupo titulo="Por sede" presupuestos={listas.Presupuestos} filas={agrupar(lista, c => c.sede || 'Sin sede').sort((a, b) => b.vendido - a.vendido || b.cotizado - a.cotizado)} />
+        <TablaGrupo titulo="Por sede" presupuestos={presupuestos} fmtClave={k => (k === 'Sin sede' ? k : sedeTexto(k, sedes))}
+          filas={agrupar(lista, c => sedeClaveDe(c.sede, sedes) || 'Sin sede').sort((a, b) => b.vendido - a.vendido || b.cotizado - a.cotizado)} />
         <TablaGrupo titulo="Por tipo" filas={agrupar(lista, c => c.tipo).sort((a, b) => b.cotizado - a.cotizado)} />
         <TablaGrupo titulo="Por asesor(a)" filas={agrupar(lista, c => c.asesora || 'Sin asesor(a)').sort((a, b) => b.cotizado - a.cotizado)} />
         <TablaGrupo titulo="Por mes de cotización" fmtClave={fMes}
@@ -2076,7 +2271,7 @@ function Analitica({ cots, listas, onDescargarExcel }) {
 function armarDatos(registros, listas) {
   const vivos = [...registros.values()].filter(r => r && r.cot && !r.eliminado);
   return {
-    cots: vivos.map(r => ({ ...r.cot, id: r.id, estado: ESTADOS.includes(r.cot.estado) ? r.cot.estado : 'Pendiente', _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
+    cots: vivos.map(r => normalizarCot({ ...r.cot, id: r.id, estado: ESTADOS.includes(r.cot.estado) ? r.cot.estado : 'Pendiente', _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
     segs: vivos.flatMap(r => (r.segs || []).map(sg => ({ ...sg, idCot: r.id, _k: sg._k || uid() }))),
     eliminadas: [...registros.values()].filter(r => r && r.cot && r.eliminado).map(r => ({ ...r.cot, id: r.id, _copias: r._copias })),
     listas,
@@ -2260,7 +2455,11 @@ function App() {
     [...new Set([...datos.listas.Asesoras, ...datos.cots.map(c => c.asesora)].filter(Boolean))].sort(), [datos]);
 
   // Lo que se ve en Inicio, Cotizaciones y Tablero: todas o solo las mías
-  const visibles = verTodas || !yo ? datos.cots : datos.cots.filter(c => c.asesora === yo.nombre);
+  const base = verTodas || !yo ? datos.cots : datos.cots.filter(c => c.asesora === yo.nombre);
+  // Filtros (empresa, contacto, NIT, asesora, sede, tipo): los mismos en todas las pestañas
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+  const visibles = useMemo(() => aplicarFiltros(base, filtros, datos.listas.Sedes), [base, filtros, datos.listas.Sedes]);
+  const paraAnalitica = useMemo(() => aplicarFiltros(datos.cots, filtros, datos.listas.Sedes), [datos.cots, filtros, datos.listas.Sedes]);
 
   // --- Acciones sobre cotizaciones
   function abrirCot(id, accion = null) {
@@ -2271,7 +2470,7 @@ function App() {
     setAccionIni(null);
     setAbierta({
       _nueva: true, id: siguienteIdDe(yo.iniciales, [...registros.keys()]), huella: new Date().toISOString() + '-' + uid(), asesora: yo.nombre, fecha: hoyISO(),
-      estado: 'Pendiente', tipo: '', cantidad: null, valorUnit: null, valorGlobal: null,
+      estado: 'Pendiente', items: [{ tipo: '', desc: '', cantidad: null, valorUnit: null, valorTotal: null }],
     });
   }
 
@@ -2296,6 +2495,8 @@ function App() {
 
   // Cambio de estado desde el tablero
   async function cambiarEstado(id, estado) {
+    const antes = datos.cots.find(c => c.id === id);
+    if (antes && !puedePasar(antes.estado, estado)) return avisar(`Los estados solo avanzan: "${antes.estado}" no puede pasar a "${estado}".`, true);
     if (estado === 'Ganada') { abrirCot(id, 'acepto'); return; }
     if (estado === 'Perdida') { abrirCot(id, 'nointeresa'); return; }
     const actual = datos.cots.find(c => c.id === id);
@@ -2354,12 +2555,14 @@ function App() {
         if (c._sinId) c = { ...c, id: idLibre('COT-0000', [...usados]) };
         else if (registros.has(c.id)) { existentes++; continue; }
         usados.add(c.id);
+        // Sede reconocida en la lista (si se puede) y fecha de arranque para saber cuándo se enfría
+        c = { ...c, sede: sedeClaveDe(c.sede, listas.Sedes), actualizado: c.actualizado || hoyISO() };
         const reg = { id: c.id, cot: limpiar({ ...c, creadoPor: c.asesora || yo.nombre }), segs: d.segs.filter(sg => sg.idCot === c.id).map(limpiar), ts: new Date().toISOString(), por: yo.nombre + ' (importó Excel)', eliminado: false };
         await escribirRegistro(raiz, reg); nuevas++;
       }
       // Se unen las listas del Excel con las de la carpeta
       const unidas = { ...listas };
-      ['Tipos', 'Motivos', 'Medios', 'Asesoras'].forEach(k => { unidas[k] = [...new Set([...(listas[k] || []), ...(d.listas[k] || [])])]; });
+      ['Motivos', 'Medios', 'Asesoras'].forEach(k => { unidas[k] = [...new Set([...(listas[k] || []), ...(d.listas[k] || [])])]; });
       await escribirListas(raiz, unidas);
       await leerTodo();
       avisar(`Importadas ${nuevas} cotizaciones${existentes ? ` (${existentes} ya estaban y no se tocaron)` : ''}.`);
@@ -2424,7 +2627,7 @@ function App() {
     { k: 'analitica', t: 'Analítica', ico: 'grafica' },
   ];
   const hoy = hoyISO();
-  const atrasadas = visibles.filter(c => esAbierta(c) && c.proximo && c.proximo < hoy).length;
+  const atrasadas = base.filter(c => esAbierta(c) && c.proximo && c.proximo < hoy).length;
   const haceSeg = sync.hora ? Math.round((Date.now() - sync.hora) / 1000) : null;
 
   return (
@@ -2473,10 +2676,11 @@ function App() {
         </header>
 
         <main>
+          <BarraFiltros filtros={filtros} setFiltros={setFiltros} asesoras={asesorasConocidas} sedes={datos.listas.Sedes} />
           {tab === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
           {tab === 'cotizaciones' && <Listado cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} nueva={nuevaCot} frio={frio} repetidas={repetidas} />}
-          {tab === 'tablero' && <Tablero cots={visibles} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} />}
-          {tab === 'analitica' && <Analitica cots={datos.cots} listas={datos.listas} onDescargarExcel={descargarExcel} />}
+          {tab === 'tablero' && <Tablero cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} />}
+          {tab === 'analitica' && <Analitica cots={paraAnalitica} listas={datos.listas} onDescargarExcel={descargarExcel} />}
         </main>
       </div>
 

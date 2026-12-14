@@ -25,7 +25,7 @@ const N = Number(process.argv[2] || 1000);
   // Buscar en el listado
   await page.locator('aside .nav', { hasText: 'Cotizaciones' }).click();
   let t = Date.now();
-  await page.getByPlaceholder(/Buscar cliente, ID/).pressSequentially('gomez', { delay: 0 });
+  await page.getByPlaceholder(/Buscar en todo/).pressSequentially('gomez', { delay: 0 });
   await page.evaluate(() => new Promise(requestAnimationFrame));
   res.buscar_5_letras_ms = Date.now() - t;
   // Escribir en una cotización nueva (busca clientes parecidos en cada tecla)
