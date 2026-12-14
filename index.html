@@ -465,13 +465,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}
   .b-Pendiente{background:rgba(255,149,0,.14);color:#c26e00}
   .b-En{background:rgba(0,122,255,.12);color:#0062cc}
-  .b-Ganada{background:rgba(52,199,89,.16);color:#1f8a3b}
+  .b-Ganada,.b-Entregada{background:rgba(52,199,89,.16);color:#1f8a3b}
+  .b-Por{background:rgba(88,86,214,.13);color:#4b49b8}
   .b-Perdida{background:rgba(255,59,48,.12);color:#d70015}
   .tarde{color:var(--rojo);font-weight:600}
   .hoy{color:var(--ambar);font-weight:600}
 
   /* ---------- Formularios ---------- */
-  label.campo{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+  label.campo,div.campo{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
   label.campo input,label.campo select,label.campo textarea,.inp{border:0;border-radius:10px;padding:9px 12px;background:rgba(118,118,128,.12);font-size:15px;transition:box-shadow .15s,background .15s;color:var(--texto)}
   label.campo input:focus,label.campo select:focus,label.campo textarea:focus,.inp:focus{outline:none;background:#fff;box-shadow:0 0 0 3px rgba(28,90,42,.35)}
   label.campo input:disabled{opacity:.45}
@@ -526,6 +527,25 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .modal-cab .titulo{font-size:20px;font-weight:700;letter-spacing:-.02em}
   .modal-cuerpo{padding:4px 20px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px;overflow-y:auto;flex:1;align-content:start} /* minmax evita que el contenido se salga a la derecha */
   .modal-cuerpo section:not(.card){background:#fff;border-radius:12px;padding:14px 16px}
+  /* fieldset que bloquea los campos (solo lectura) sin cambiar el diseño */
+  .bloque{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+  .bloque.plano{display:block}
+  .entrega{border:1px solid var(--sep);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fafcf9}
+  .entrega.lista-ok{background:#f1faea;border-color:#cfe5c5}
+  .entrega-cab{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:600}
+  .check{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--forest)}
+  .pago{display:inline-flex;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;background:rgba(118,118,128,.12);color:var(--muted)}
+  .pago.ok{background:rgba(52,199,89,.16);color:#1f8a3b}
+  .pago.pend{background:rgba(255,149,0,.14);color:#c26e00}
+  .pago.no{background:rgba(255,59,48,.12);color:#d70015}
+  .perfil-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:700;background:var(--ink);color:#fff}
+  .perfiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .perfil-op{border:1.5px solid var(--sep);border-radius:12px;padding:12px;text-align:left;background:#fff;cursor:pointer}
+  .perfil-op b{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+  fieldset:disabled select{color:var(--muted)}
+  .perfil-op span{font-size:12px;color:var(--muted)}
+  .perfil-op.on{border-color:var(--forest);background:#f1faea;box-shadow:0 0 0 3px rgba(28,90,42,.12)}
   .modal-pie{padding:12px 20px 18px;display:flex;gap:8px;justify-content:flex-end;align-items:center;background:var(--bg);border-top:1px solid var(--sep)}
   .total-box{background:var(--tinte-suave);border-radius:10px;padding:8px 12px;font-weight:700;font-size:17px;color:var(--tinte)}
   .bitacora{display:grid;position:relative;padding-left:18px}
@@ -566,7 +586,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .pista{color:var(--tinte);margin-right:auto;font-weight:600;font-size:14px}
 
   /* ---------- Tablero por estado ---------- */
-  .tablero{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;overflow-x:auto;align-items:start}
+  .tablero{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:14px;overflow-x:auto;align-items:start}
   .col{background:rgba(118,118,128,.08);border-radius:var(--radio);padding:10px;min-height:340px;border:2px solid transparent;transition:background .15s,border-color .15s}
   .col.sobre{border-color:var(--tinte);background:var(--tinte-suave)}
   .col-cab{display:flex;align-items:center;gap:8px;margin:2px 4px 12px}
@@ -659,6 +679,8 @@ const COLS_COT = [
   { k: 'proximo',      h: 'Próximo contacto',     w: 14, t: 'fecha' },
   { k: 'fechaFactura', h: 'Fecha factura',        w: 13, t: 'fecha' },
   { k: 'valorFactura', h: 'Valor factura',        w: 15, t: 'num', plata: true },
+  { k: 'factura',      h: 'Tipo factura',         w: 12 },   // POS o Estándar (lo llena despachos)
+  { k: 'pago',         h: 'Confirmación de pago', w: 20, a: ['Confirmacion de pagos', 'Confirmación de pagos'] },
   { k: 'motivo',       h: 'Motivo pérdida',       w: 15 },
   { k: 'obs',          h: 'Observaciones',        w: 30 },
   { k: 'actualizado',  h: 'Última actualización', w: 16, t: 'fecha' },
@@ -673,6 +695,33 @@ const COLS_PROD = [
   { k: 'cantidad',  h: 'Cantidad',               w: 10, t: 'num' },
   { k: 'valorUnit', h: 'Valor unitario',         w: 14, t: 'num', plata: true },
   { k: 'total',     h: 'Total',                  w: 16, t: 'num', plata: true },
+];
+
+// Hoja "Despachos": una fila por entrega de cada cotización ganada
+const HOJA_DESP = 'Despachos';
+const COLS_DESP = [
+  { k: 'idCot',     h: 'ID cotización',          w: 14 },
+  { k: 'estado',    h: 'Estado',                 w: 14 },
+  { k: 'cliente',   h: 'Nombre empresa',         w: 28 },
+  { k: 'documento', h: 'NIT',                    w: 14 },
+  { k: 'telefono',  h: 'Teléfono',               w: 14 },
+  { k: 'co',        h: 'C.O',                    w: 8 },
+  { k: 'sede',      h: 'Sucursal',               w: 24 },
+  { k: 'armado',    h: 'Armado',                 w: 22 },
+  { k: 'factura',   h: 'Tipo factura',           w: 12 },
+  { k: 'pago',      h: 'Confirmación de pago',   w: 20 },
+  { k: 'abono',     h: 'Valor abonado',          w: 14, t: 'num', plata: true },
+  { k: 'valorFactura', h: 'Valor factura',       w: 15, t: 'num', plata: true },
+  { k: 'entrega',   h: 'Entrega',                w: 9 },
+  { k: 'cantidad',  h: 'Cantidad',               w: 10, t: 'num' },
+  { k: 'fecha',     h: 'Fecha de entrega',       w: 14, t: 'fecha' },
+  { k: 'hora',      h: 'Hora',                   w: 8 },
+  { k: 'ciudad',    h: 'Ciudad',                 w: 14 },
+  { k: 'direccion', h: 'Dirección de entrega',   w: 30 },
+  { k: 'barrio',    h: 'Barrio',                 w: 16 },
+  { k: 'recibe',    h: 'Persona que recibe',     w: 22 },
+  { k: 'telRecibe', h: 'Teléfono de quien recibe', w: 16 },
+  { k: 'entregada', h: '¿Entregada?',            w: 11 },
 ];
 
 const COLS_SEG = [
@@ -731,7 +780,7 @@ const SEDES_DEF = [
 // Valores por defecto de los desplegables (si el Excel no trae la hoja Listas)
 const LISTAS_DEF = {
   Tipos:    TIPOS,
-  Estados:  ['Pendiente', 'En proceso', 'Ganada', 'Perdida'],
+  Estados:  ['Pendiente', 'En proceso', 'Por despachar', 'Entregada', 'Perdida'],
   Motivos:  ['Precio', 'Competencia', 'No respondió', 'Otro'],
   Medios:   ['Llamada', 'WhatsApp', 'Correo', 'Visita'],
   Sedes:    SEDES_DEF,   // { codigo, nombre }; se editan en "Ajustes" (listas.json)
@@ -740,6 +789,55 @@ const LISTAS_DEF = {
 // Presupuesto de ventas por sede: { "006": 50000000, ... } (clave = código; se edita en "Ajustes")
 const PRESUPUESTOS_DEF = {};
 const ESTADOS = LISTAS_DEF.Estados; // los estados son fijos: la lógica depende de ellos
+// Ganada = "Por despachar" (ya se vendió, falta entregar) o "Entregada". Las dos cuentan como venta.
+const esGanada = c => c.estado === 'Por despachar' || c.estado === 'Entregada';
+// Estados de antes y del Excel de despachos: "Ganada" → Por despachar; "Entregada/Confirmada" → Entregada
+function normEstado(e) {
+  const n = norm(e);
+  if (!n) return 'Pendiente';
+  const exacto = ESTADOS.find(x => norm(x) === n);
+  if (exacto) return exacto;
+  if (n === 'ganada' || n.includes('despachar')) return 'Por despachar';
+  if (n.startsWith('entregad') || n.includes('confirmad')) return 'Entregada';
+  return 'Pendiente';
+}
+
+/* ---------- Despacho (lo llena despachos, perfil Maestro) ---------- */
+const PAGOS = ['Pago confirmado', 'Pendiente pago', 'Abono', 'Crédito a 30 días', 'Pago en la sede', 'Cruce de cuenta', 'No pago'];
+const FACTURAS = ['POS', 'Estándar'];
+const DESPACHO_VACIO = { armado: '', armadoSede: '', factura: '', pago: '', abono: null, entregas: [], notas: '' };
+const despachoDe = c => ({ ...DESPACHO_VACIO, ...(c.despacho || {}), entregas: (c.despacho && c.despacho.entregas) || [] });
+// "PAGO-CONFIRMADO", "ABONO 50% PENDIENTE 50%", "CREDITO A 30 DIAS"… → valor de la lista
+function normPago(v) {
+  const n = norm(String(v ?? '').replace(/[-_]/g, ' '));
+  if (!n) return '';
+  if (n.includes('abono')) return 'Abono';
+  if (n.includes('credito')) return 'Crédito a 30 días';
+  if (n.includes('cruce')) return 'Cruce de cuenta';
+  if (n.includes('sede')) return 'Pago en la sede';
+  if (n.startsWith('no pag')) return 'No pago';
+  if (n.includes('pendiente')) return 'Pendiente pago';
+  if (n.includes('confirm') || n.startsWith('pag')) return 'Pago confirmado';
+  return '';
+}
+const normFactura = v => { const n = norm(v); return n === 'pos' ? 'POS' : n.startsWith('est') ? 'Estándar' : ''; };
+const clasePago = p => (!p ? '' : p === 'Pendiente pago' || p === 'Abono' ? 'pend' : p === 'No pago' ? 'no' : 'ok');
+const PagoTag = ({ p }) => <span className={'pago ' + clasePago(p)}>{p || 'Sin confirmar'}</span>;
+const armadoTexto = (dp, sedes) => (dp.armado === 'CEDI' ? 'CEDI' : dp.armado === 'Sede' ? 'Sede' + (dp.armadoSede ? ' ' + sedeTexto(dp.armadoSede, sedes) : '') : '');
+
+/* ---------- Perfiles ----------
+   Cotizaciones: crea y sigue cotizaciones. Maestro: todo (despachos, ajustes,
+   respaldos, analítica, devolver estados). La clave del Maestro se guarda
+   cifrada (huella SHA-256) en listas.json.                                    */
+async function huellaClave(clave) {
+  const txt = 'cotizaciones-canaveral|' + clave;
+  if (window.crypto && crypto.subtle) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 5381; for (const ch of txt) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;   // navegadores sin cifrado
+  return 'h' + h.toString(16);
+}
 
 // Texto de la hoja Instrucciones cuando se crea un archivo nuevo
 const INSTR_DEF = [
@@ -861,13 +959,18 @@ const sedeClaveDe = (valor, sedes) => { const s = buscarSede(valor, sedes); retu
 const sedeTexto = (valor, sedes) => { const s = buscarSede(valor, sedes); return s ? sedeEtiqueta(s) : (valor || ''); };
 
 /* ---------- Los estados solo avanzan ----------
-   Pendiente → En proceso → Ganada, y desde una abierta también a Perdida.
-   Una cerrada (Ganada o Perdida) ya no cambia.                                  */
-const ORDEN_ESTADO = { 'Pendiente': 0, 'En proceso': 1, 'Ganada': 2, 'Perdida': 2 };
-const puedePasar = (de, a) => de === a || ((de === 'Pendiente' || de === 'En proceso') && ORDEN_ESTADO[a] > ORDEN_ESTADO[de]);
+   Pendiente → En proceso → Por despachar (ganada) → Entregada; desde una abierta también a Perdida.
+   - Cotizaciones: avanza las abiertas hasta Por despachar o Perdida.
+   - Maestro: además pasa Por despachar → Entregada y puede devolver cualquier estado.        */
+const ORDEN_ESTADO = { 'Pendiente': 0, 'En proceso': 1, 'Por despachar': 2, 'Entregada': 3, 'Perdida': 2 };
+function puedePasar(de, a, maestro = false) {
+  if (de === a || maestro) return true;
+  if (de === 'Pendiente' || de === 'En proceso') return a !== 'Entregada' && ORDEN_ESTADO[a] > ORDEN_ESTADO[de];
+  return false;
+}
 
 /* ---------- Filtros (los mismos en todas las pestañas) ---------- */
-const FILTROS_VACIOS = { q: '', empresa: '', contacto: '', doc: '', asesora: '', sede: '', tipo: '' };
+const FILTROS_VACIOS = { q: '', empresa: '', contacto: '', doc: '', asesora: '', sede: '', tipo: '', factura: '' };
 function aplicarFiltros(cots, f, sedes) {
   const nq = norm(f.q), ne = norm(f.empresa), nc = norm(f.contacto);
   const dDoc = String(f.doc || '').replace(/\D/g, ''), nDoc = norm(f.doc);
@@ -878,11 +981,12 @@ function aplicarFiltros(cots, f, sedes) {
     (!f.doc || (dDoc ? String(c.documento || '').replace(/\D/g, '').includes(dDoc) : norm(c.documento).includes(nDoc))) &&
     (!f.asesora || c.asesora === f.asesora) &&
     (!f.sede || (f.sede === '__sin' ? !c.sede : sedeClaveDe(c.sede, sedes) === f.sede)) &&
-    (!f.tipo || itemsDe(c).some(it => normTipo(it.tipo) === f.tipo))
+    (!f.tipo || itemsDe(c).some(it => normTipo(it.tipo) === f.tipo)) &&
+    (!f.factura || (f.factura === '__sin' ? !despachoDe(c).factura : despachoDe(c).factura === f.factura))
   );
 }
 
-function BarraFiltros({ filtros, setFiltros, asesoras, sedes }) {
+function BarraFiltros({ filtros, setFiltros, asesoras, sedes, maestro }) {
   const set = (k, v) => setFiltros(f => ({ ...f, [k]: v }));
   const activos = Object.keys(FILTROS_VACIOS).filter(k => filtros[k]).length;
   return (
@@ -901,6 +1005,12 @@ function BarraFiltros({ filtros, setFiltros, asesoras, sedes }) {
       <select className="inp" value={filtros.tipo} onChange={e => set('tipo', e.target.value)}>
         <option value="">Todos los tipos</option>{TIPOS.map(t => <option key={t}>{t}</option>)}
       </select>
+      {maestro && (
+        <select className="inp" value={filtros.factura} onChange={e => set('factura', e.target.value)}>
+          <option value="">Factura POS y Estándar</option>{FACTURAS.map(t => <option key={t} value={t}>Factura {t}</option>)}
+          <option value="__sin">Sin tipo de factura</option>
+        </select>
+      )}
       {activos > 0 && <button className="btn peq" onClick={() => setFiltros(FILTROS_VACIOS)}><Icono n="cerrar" s={14} />Quitar filtros ({activos})</button>}
     </div>
   );
@@ -929,7 +1039,7 @@ function telWhatsApp(tel) {
 const ACCIONES = [
   { k: 'nocontesto', txt: 'No contestó',      ico: 'telNo', nota: 'No contestó',          dias: 1 },
   { k: 'pensando',   txt: 'Lo está pensando', ico: 'reloj', nota: 'Lo está pensando',     dias: 3, estado: 'En proceso' },
-  { k: 'acepto',     txt: 'Aceptó',           ico: 'ok',    nota: 'Aceptó la cotización', estado: 'Ganada' },
+  { k: 'acepto',     txt: 'Aceptó',           ico: 'ok',    nota: 'Aceptó la cotización', estado: 'Por despachar' },
   { k: 'nointeresa', txt: 'No le interesa',   ico: 'no',    nota: 'No le interesa',       estado: 'Perdida' },
 ];
 
@@ -1010,8 +1120,11 @@ function leerLibro(buf) {
   let cots = hojaAObjetos(shC, COLS_COT).filter(c => c.id || c.cliente);
   // Asigna ID a las que no tengan y deja el estado con la escritura correcta
   cots = cots.reduce((acc, c) => {
-    const estado = ESTADOS.find(e => norm(e) === norm(c.estado)) || 'Pendiente';
-    acc.push({ ...c, id: c.id || siguienteId(acc.concat(cots)), _sinId: !c.id, estado });
+    const estado = normEstado(c.estado);
+    // Tipo de factura y pago (si el Excel los trae) van en los datos de despacho
+    const { factura, pago, ...resto } = c;
+    const despacho = factura || pago ? { ...DESPACHO_VACIO, factura: normFactura(factura), pago: normPago(pago) } : undefined;
+    acc.push({ ...resto, ...(despacho ? { despacho } : {}), id: c.id || siguienteId(acc.concat(cots)), _sinId: !c.id, estado });
     return acc;
   }, []);
   // Productos (si el Excel trae la hoja; si no, cada cotización queda con un producto)
@@ -1093,9 +1206,21 @@ function escribirLibro({ cots, segs, listas, instr }) {
   const sedes = normSedes(listas.Sedes);
   const filas = cots.map(c => {
     const items = itemsDe(c), uno = items.length === 1 && !esMercancia(items[0].tipo) ? items[0] : null;
-    return { ...c, sede: sedeTexto(c.sede, sedes), tipo: tipoDe(c), cantidad: cantidadDe(c), valorUnit: uno ? uno.valorUnit : null, valorGlobal: null, total: totalDe(c) };
+    const dp = despachoDe(c);
+    return { ...c, sede: sedeTexto(c.sede, sedes), tipo: tipoDe(c), cantidad: cantidadDe(c), valorUnit: uno ? uno.valorUnit : null, valorGlobal: null, total: totalDe(c), factura: dp.factura, pago: dp.pago };
   });
   XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(filas, COLS_COT), HOJA_COT);
+
+  // Despachos: una fila por entrega de las ganadas (una sin entregas programadas sale en una fila)
+  const desp = cots.filter(esGanada).flatMap(c => {
+    const dp = despachoDe(c), s = buscarSede(c.sede, sedes);
+    const comun = { idCot: c.id, estado: c.estado, cliente: c.cliente, documento: c.documento, telefono: c.telefono, co: s ? s.codigo : '', sede: s ? s.nombre : c.sede,
+      armado: armadoTexto(dp, sedes), factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura };
+    if (!dp.entregas.length) return [{ ...comun, entrega: 'Sin programar' }];
+    return dp.entregas.map((e, i) => ({ ...comun, entrega: `${i + 1} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad,
+      direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, entregada: e.entregada ? 'Sí' : 'No' }));
+  });
+  XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(desp, COLS_DESP), HOJA_DESP);
 
   // Productos: una fila por producto
   const prods = cots.flatMap(c => itemsDe(c).map(it => ({ idCot: c.id, tipo: normTipo(it.tipo), desc: it.desc, cantidad: esMercancia(it.tipo) ? null : it.cantidad, valorUnit: esMercancia(it.tipo) ? null : it.valorUnit, total: totalItem(it) })));
@@ -1316,6 +1441,7 @@ async function leerListas(raiz) {
   listas.Sedes = normSedes(listas.Sedes);     // las antiguas (solo texto) pasan a { codigo, nombre }
   if (!listas.Sedes.length) listas.Sedes = SEDES_DEF;
   listas.Presupuestos = (l && l.Presupuestos && typeof l.Presupuestos === 'object') ? l.Presupuestos : { ...PRESUPUESTOS_DEF };
+  listas.ClaveMaestro = l && typeof l.ClaveMaestro === 'string' ? l.ClaveMaestro : '';
   return listas;
 }
 const escribirListas = (raiz, listas) => escribirArchivo(raiz, 'listas.json', JSON.stringify(listas, null, 1));
@@ -1381,6 +1507,8 @@ function siguienteIdDe(iniciales, ids) {
 // Íconos de línea (SVG propios, sin librerías). Uso: <Icono n="casa" />
 const ICONOS = {
   abajo: <path d="m6 9 6 6 6-6" />,
+  camion: <><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></>,
+  candado: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   casa: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
   lista: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
   tablero: <><rect x="3" y="3" width="7" height="18" rx="1.5" /><rect x="14" y="3" width="7" height="11" rx="1.5" /></>,
@@ -1445,6 +1573,7 @@ function Combo({ value, onChange, opciones, placeholder, inputMode, autoFocus, v
   const [filtrar, setFiltrar] = useState(false);   // al entrar al campo se ven todas; al escribir, se filtran
   const [activo, setActivo] = useState(0);
   const caja = useRef(null);
+  const autoEnfoque = useRef(!!autoFocus);   // el foco automático al abrir la pantalla no despliega la lista (taparía lo de abajo)
   const nq = filtrar ? norm(value) : '';
   const lista = useMemo(() => (nq ? opciones.filter(o => norm(o.valor + ' ' + (o.sub || '')).includes(nq)) : opciones), [opciones, nq]);
   useEffect(() => { setActivo(0); }, [nq]);
@@ -1466,7 +1595,8 @@ function Combo({ value, onChange, opciones, placeholder, inputMode, autoFocus, v
     <div className="combo" ref={caja}>
       <input value={value} placeholder={placeholder} inputMode={inputMode} autoFocus={autoFocus} autoComplete="off"
         onChange={e => { onChange(e.target.value); setFiltrar(true); setAbierto(true); }}
-        onFocus={() => { setFiltrar(false); setAbierto(true); }} onKeyDown={tecla} />
+        onFocus={() => { if (autoEnfoque.current) { autoEnfoque.current = false; return; } setFiltrar(false); setAbierto(true); }}
+        onClick={() => setAbierto(true)} onKeyDown={tecla} />
       <span className="combo-flecha" onMouseDown={e => { e.preventDefault(); setFiltrar(false); setAbierto(a => !a); caja.current.querySelector('input').focus(); }}><Icono n="abajo" s={16} /></span>
       {abierto && opciones.length > 0 && (
         <div className="combo-lista">
@@ -1541,7 +1671,7 @@ function Inicio({ cots, abrir, accionRapida, frio, repetidas }) {
   grupos.forEach(g => g.lista.sort((a, b) => (a.proximo || '').localeCompare(b.proximo || '') || totalDe(b) - totalDe(a)));
   grupos[2].lista.sort((a, b) => frio.dias(b) - frio.dias(a)); // las frías: primero las más olvidadas
 
-  const ganadas = cots.filter(c => c.estado === 'Ganada');
+  const ganadas = cots.filter(esGanada);
   return (
     <div className="grid">
       <div className="grid kpis">
@@ -1606,18 +1736,19 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
   const [fEstado, setFEstado] = useState('');
 
   const filtradas = useMemo(() => cots
-    .filter(c => !fEstado || (fEstado === '__frias' ? frio.esFria(c) : fEstado === '__repetidas' ? repetidas.has(c.id) : c.estado === fEstado))
+    .filter(c => !fEstado || (fEstado === '__frias' ? frio.esFria(c) : fEstado === '__repetidas' ? repetidas.has(c.id) : fEstado === '__ganadas' ? esGanada(c) : c.estado === fEstado))
     .sort((a, b) => b.id.localeCompare(a.id)), // las más nuevas primero
   [cots, fEstado, frio, repetidas]);
 
   const totCot = filtradas.reduce((s, c) => s + totalDe(c), 0);
-  const totFac = filtradas.reduce((s, c) => s + (c.estado === 'Ganada' ? c.valorFactura || 0 : 0), 0);
+  const totFac = filtradas.reduce((s, c) => s + (esGanada(c) ? c.valorFactura || 0 : 0), 0);
 
   return (
     <div className="card">
       <div className="fila" style={{ marginBottom: 12 }}>
         <select className="inp" value={fEstado} onChange={e => setFEstado(e.target.value)}>
           <option value="">Todos los estados</option>{ESTADOS.map(x => <option key={x}>{x}</option>)}
+          <option value="__ganadas">Ganadas (por despachar y entregadas)</option>
           <option value="__frias">Solo frías</option>
           <option value="__repetidas">Posibles repetidas</option>
         </select>
@@ -1646,7 +1777,7 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
                 <td className="num">{plata(totalDe(c))}</td>
                 <td><Badge estado={c.estado} /><div><TagFria c={c} frio={frio} /></div></td>
                 <td><ProximoTxt c={c} /></td>
-                <td className="num">{c.estado === 'Ganada' ? plata(c.valorFactura) : <span className="muted">—</span>}</td>
+                <td className="num">{esGanada(c) ? plata(c.valorFactura) : <span className="muted">—</span>}</td>
               </tr>
             ))}
             {filtradas.length === 0 && <tr><td colSpan="11" className="muted" style={{ textAlign: 'center', padding: 30 }}>No hay cotizaciones con estos filtros.</td></tr>}
@@ -1669,11 +1800,13 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
    9. VENTANA DE LA COTIZACIÓN – formulario + bitácora de seguimiento
    Se trabaja sobre un borrador; nada cambia hasta "Guardar cambios".
    ===================================================================== */
-function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, accionInicial, onGuardar, onEliminar, onCerrar, onAbrirOtra }) {
+function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, maestro, accionInicial, onGuardar, onEliminar, onCerrar, onAbrirOtra }) {
   const esNueva = cot._nueva;
   const estadoInicial = cot.estado || 'Pendiente';   // los estados solo avanzan desde aquí
   const abierta = esAbierta({ estado: estadoInicial });
-  const [d, setD] = useState(() => ({ ...cot, items: itemsDe(cot).map(it => ({ ...it })), sede: sedeClaveDe(cot.sede, listas.Sedes) }));
+  // Perfil Cotizaciones: una cerrada (ganada o perdida) se ve pero no se cambia; solo se le pueden agregar notas
+  const soloLectura = !maestro && !esNueva && !abierta;
+  const [d, setD] = useState(() => ({ ...cot, items: itemsDe(cot).map(it => ({ ...it })), sede: sedeClaveDe(cot.sede, listas.Sedes), despacho: despachoDe(cot) }));
   const [bit, setBit] = useState(() => [...segsCot]);
   const [nota, setNota] = useState({ fecha: hoyISO(), medio: listas.Medios[0] || 'Llamada', comentario: '', proximo: '' });
   const [error, setError] = useState('');
@@ -1700,7 +1833,14 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
   }
 
   // Si la ficha se abrió desde un botón rápido o desde el tablero, aplica esa acción al abrir
-  useEffect(() => { if (accionInicial && abierta) accion(accionInicial); }, []);
+  useEffect(() => {
+    if (!accionInicial) return;
+    if (abierta) accion(accionInicial);
+    else if (maestro) {   // el Maestro devolvió el estado desde el tablero (ej. de Entregada a Perdida)
+      setD(prev => ({ ...prev, estado: accionInicial === 'acepto' ? 'Por despachar' : 'Perdida', valorFactura: accionInicial === 'acepto' ? (prev.valorFactura || totalDe(prev)) : prev.valorFactura }));
+      setPista(accionInicial === 'acepto' ? 'Revise el valor de la factura y dé Guardar cambios.' : 'Escoja el motivo de pérdida y dé Guardar cambios.');
+    }
+  }, []);
 
   const set = (k, v) => setD(prev => ({ ...prev, [k]: v }));
   const setNum = k => e => set(k, e.target.value === '' ? null : Number(e.target.value));
@@ -1710,6 +1850,21 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
   const agregarItem = () => setD(prev => ({ ...prev, items: [...prev.items, { tipo: prev.items[prev.items.length - 1]?.tipo || '', desc: '', cantidad: null, valorUnit: null, valorTotal: null }] }));
   const quitarItem = i => setD(prev => ({ ...prev, items: prev.items.filter((_, j) => j !== i) }));
   const total = totalDe(d);
+  // Despacho y sus entregas
+  const dp = d.despacho;
+  const setDesp = (k, v) => setD(prev => ({ ...prev, despacho: { ...prev.despacho, [k]: v } }));
+  const setEnt = (i, k, v) => setD(prev => ({ ...prev, despacho: { ...prev.despacho, entregas: prev.despacho.entregas.map((e, j) => (j === i ? { ...e, [k]: v } : e)) } }));
+  const agregarEntrega = () => setD(prev => {
+    const ents = prev.despacho.entregas, ult = ents[ents.length - 1];
+    const falta = (cantidadDe(prev) || 0) - ents.reduce((s, e) => s + (e.cantidad || 0), 0);
+    // La nueva entrega trae los datos de la anterior (casi siempre es la misma dirección)
+    const nueva = { id: uid(), cantidad: falta > 0 ? falta : null, fecha: '', hora: '', ciudad: ult ? ult.ciudad : '', direccion: ult ? ult.direccion : '', barrio: ult ? ult.barrio : '',
+      recibe: ult ? ult.recibe : (prev.contacto || ''), telRecibe: ult ? ult.telRecibe : (prev.telefono || ''), entregada: false };
+    return { ...prev, despacho: { ...prev.despacho, entregas: [...ents, nueva] } };
+  });
+  const quitarEntrega = i => setD(prev => ({ ...prev, despacho: { ...prev.despacho, entregas: prev.despacho.entregas.filter((_, j) => j !== i) } }));
+  const unidades = cantidadDe(d), programadas = dp.entregas.reduce((s, e) => s + (e.cantidad || 0), 0);
+  const opcionesSedeArmado = listas.Sedes;
 
   // Agrega una entrada a la bitácora y actualiza la cotización con lo dicho
   function agregarNota() {
@@ -1739,14 +1894,24 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
 
   // Valida y entrega el borrador a la App, que lo escribe en la carpeta compartida
   async function guardar() {
+    if (soloLectura) {   // solo se agregaron notas a la bitácora
+      setGuardandoFicha(true);
+      const r = await onGuardar({ ...cot, actualizado: hoyISO() }, bit, { forzar: forzar === 'conflicto' });
+      setGuardandoFicha(false);
+      if (r && r.conflicto) { setForzar('conflicto'); setError(`${r.conflicto.por || 'Otra persona'} modificó esta cotización. Si guarda, reemplaza esos cambios.`); }
+      else if (r && r.error) setError(r.error);
+      return;
+    }
     if (!d.cliente?.trim()) return setError('Falta el cliente / empresa.');
     const ep = errorProductos(); if (ep) return setError(ep);
     if (listas.Sedes.length && !d.sede) return setError('Escoja la sede para donde se cotiza.');
-    if (!puedePasar(estadoInicial, d.estado)) return setError('Los estados solo avanzan: no se puede volver a ' + d.estado + '.');
-    if (d.estado === 'Ganada' && !d.valorFactura) return setError('Si la cotización se ganó, escriba el valor de la factura.');
+    if (!puedePasar(estadoInicial, d.estado, maestro)) return setError(d.estado === 'Entregada' ? 'Marcar como entregada lo hace despachos (perfil Maestro).' : 'Los estados solo avanzan: no se puede volver a ' + d.estado + '.');
+    if (esGanada(d) && !d.valorFactura) return setError('Si la cotización se ganó, escriba el valor de la factura.');
     // Confirmadas: se necesitan nombre con apellido y cédula o NIT
-    if (d.estado === 'Ganada' && palabrasDe(d.contacto || d.cliente).length < 2) return setError('Cotización confirmada: escriba nombre y apellido del cliente (campo Contacto).');
-    if (d.estado === 'Ganada' && String(d.documento || '').replace(/\D/g, '').length < 5) return setError('Cotización confirmada: escriba la cédula o el NIT.');
+    if (esGanada(d) && palabrasDe(d.contacto || d.cliente).length < 2) return setError('Cotización confirmada: escriba nombre y apellido del cliente (campo Contacto).');
+    if (esGanada(d) && String(d.documento || '').replace(/\D/g, '').length < 5) return setError('Cotización confirmada: escriba la cédula o el NIT.');
+    if (esGanada(d) && dp.pago === 'Abono' && !(dp.abono > 0)) return setError('Escriba el valor abonado.');
+    if (esGanada(d) && dp.armado === 'Sede' && !dp.armadoSede) return setError('Escoja en qué sede se arma.');
     if (d.estado === 'Perdida' && !d.motivo) return setError('Si se perdió, escoja el motivo.');
     // Nueva cotización de un cliente que ya tiene otra (mismo teléfono, correo o nombre completo): pedir confirmación
     const segura = parecidas.find(x => x.p.nivel === 'alto');
@@ -1759,6 +1924,9 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
       ? { tipo: 'Mercancía', desc: (it.desc || '').trim(), valorTotal: it.valorTotal }
       : { tipo: 'Ancheta personalizada', desc: (it.desc || '').trim(), cantidad: it.cantidad, valorUnit: it.valorUnit }));
     const final = { ...d, items, cliente: d.cliente.trim(), tipo: tipoDe({ items }), cantidad: cantidadDe({ items }), valorUnit: null, valorGlobal: null, total, actualizado: hoyISO() };
+    // El despacho solo se guarda si es una ganada o si ya tenía datos (ej. el Maestro devolvió el estado)
+    if (esGanada(final) || cot.despacho) final.despacho = { ...dp, abono: dp.pago === 'Abono' ? dp.abono : null, armadoSede: dp.armado === 'Sede' ? dp.armadoSede : '' };
+    else delete final.despacho;
     setGuardandoFicha(true);
     const r = await onGuardar(final, bit, { forzar: forzar === 'conflicto' });
     setGuardandoFicha(false);
@@ -1809,12 +1977,14 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
         </div>
 
         <div className="modal-cuerpo">
+          {soloLectura && <div className="aviso" style={{ margin: 0 }}><Icono n="candado" s={16} />Cotización cerrada: solo despachos (perfil Maestro) la puede cambiar. Puede agregar notas al seguimiento.</div>}
+          <fieldset className="bloque" disabled={soloLectura}>
           {/* --- Respuesta rápida: lo primero que se ve en una cotización existente --- */}
-          {!esNueva && (abierta || d.estado === 'Ganada' || d.estado === 'Perdida') && (
+          {!esNueva && (abierta || !esAbierta(d)) && (
             <section className="card" style={{ background: '#f6fbef', borderColor: '#cfe5c5' }}>
               <h3>{abierta ? '¿Qué pasó con el cliente?' : 'Resultado'}</h3>
               {abierta && <Rapidas grande onAccion={accion} />}
-              {d.estado === 'Ganada' && (
+              {esGanada(d) && (
                 <div className="form" style={{ marginTop: abierta ? 12 : 0 }}>
                   <label className="campo">Valor factura *
                     <input type="number" min="0" value={d.valorFactura ?? ''} onChange={setNum('valorFactura')} />
@@ -1838,6 +2008,81 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
             </section>
           )}
 
+          {/* --- Despacho: cuando ya se ganó (lo llena despachos, perfil Maestro) --- */}
+          {esGanada(d) && (
+            <section>
+              <div className="fila" style={{ marginBottom: 10 }}>
+                <h3 style={{ margin: 0 }}>Despacho</h3>
+                <Badge estado={d.estado} />
+                {!maestro && <span className="muted" style={{ fontSize: 12 }}>Lo llena despachos (perfil Maestro)</span>}
+                <span style={{ flex: 1 }} />
+                {maestro && d.estado === 'Por despachar' && <button className="btn peq pri" onClick={() => set('estado', 'Entregada')}><Icono n="ok" s={14} />Marcar como entregada</button>}
+              </div>
+              <fieldset className="bloque plano" disabled={!maestro}>
+                <div className="form">
+                  <label className="campo">Se arma en
+                    <select value={dp.armado} onChange={e => setDesp('armado', e.target.value)}>
+                      <option value="">Escoger…</option><option value="CEDI">CEDI</option><option value="Sede">Una sede</option>
+                    </select>
+                  </label>
+                  {dp.armado === 'Sede' && (
+                    <label className="campo">Sede donde se arma *
+                      <select value={dp.armadoSede} onChange={e => setDesp('armadoSede', e.target.value)}>
+                        <option value="">Escoger…</option>{opcionesSedeArmado.map(x => <option key={sedeClave(x)} value={sedeClave(x)}>{sedeEtiqueta(x)}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <div className="campo">Tipo de factura
+                    <div className="seg">{FACTURAS.map(f => <button key={f} type="button" className={dp.factura === f ? 'on' : ''} onClick={() => setDesp('factura', dp.factura === f ? '' : f)}>{f}</button>)}</div>
+                  </div>
+                  <label className="campo">Confirmación de pago
+                    <select value={dp.pago} onChange={e => setDesp('pago', e.target.value)}>
+                      <option value="">Sin confirmar</option>{PAGOS.map(p => <option key={p}>{p}</option>)}
+                    </select>
+                  </label>
+                  {dp.pago === 'Abono' && (
+                    <label className="campo">Valor abonado *
+                      <input type="number" min="0" value={dp.abono ?? ''} onChange={e => setDesp('abono', e.target.value === '' ? null : Number(e.target.value))} />
+                      {dp.abono > 0 && d.valorFactura > 0 && <span className="muted" style={{ fontSize: 12 }}>Falta por pagar {plata(Math.max(0, d.valorFactura - dp.abono))}</span>}
+                    </label>
+                  )}
+                </div>
+
+                <div className="fila" style={{ marginTop: 16 }}>
+                  <b>Entregas ({dp.entregas.length})</b>
+                  {unidades != null && <span className={programadas === unidades ? 'muted' : ''} style={{ fontSize: 13, color: programadas > unidades ? 'var(--rojo)' : programadas < unidades ? 'var(--ambar)' : undefined }}>
+                    Programadas {programadas} de {unidades} unidades</span>}
+                  <span style={{ flex: 1 }} />
+                  {maestro && <button className="btn peq" onClick={agregarEntrega}><Icono n="mas" s={14} />Agregar entrega</button>}
+                </div>
+                {dp.entregas.length === 0 && <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Todavía no hay entregas programadas.{maestro ? ' Si se entrega en varias partes, agregue una entrega por cada una.' : ''}</div>}
+                {dp.entregas.map((e, i) => (
+                  <div key={e.id || i} className={'entrega' + (e.entregada ? ' lista-ok' : '')}>
+                    <div className="entrega-cab">
+                      Entrega {i + 1}
+                      <label className="check"><input type="checkbox" checked={!!e.entregada} onChange={ev => setEnt(i, 'entregada', ev.target.checked)} />Entregada</label>
+                      <span style={{ flex: 1 }} />
+                      {maestro && <button className="btn icono" title="Quitar esta entrega" onClick={() => quitarEntrega(i)}><Icono n="papelera" s={15} /></button>}
+                    </div>
+                    <div className="form">
+                      <label className="campo">Cantidad<input type="number" min="0" value={e.cantidad ?? ''} onChange={ev => setEnt(i, 'cantidad', ev.target.value === '' ? null : Number(ev.target.value))} /></label>
+                      <label className="campo">Fecha de entrega<input type="date" value={e.fecha || ''} onChange={ev => setEnt(i, 'fecha', ev.target.value)} /></label>
+                      <label className="campo">Hora<input type="time" value={e.hora || ''} onChange={ev => setEnt(i, 'hora', ev.target.value)} /></label>
+                      <label className="campo">Ciudad<input value={e.ciudad || ''} onChange={ev => setEnt(i, 'ciudad', ev.target.value)} placeholder="Cali" /></label>
+                      <label className="campo" style={{ gridColumn: 'span 2' }}>Dirección de entrega<input value={e.direccion || ''} onChange={ev => setEnt(i, 'direccion', ev.target.value)} placeholder="Cra 1 # 23-45" /></label>
+                      <label className="campo">Barrio<input value={e.barrio || ''} onChange={ev => setEnt(i, 'barrio', ev.target.value)} /></label>
+                      <label className="campo">Persona que recibe<input value={e.recibe || ''} onChange={ev => setEnt(i, 'recibe', ev.target.value)} /></label>
+                      <label className="campo">Teléfono de quien recibe<input value={e.telRecibe || ''} onChange={ev => setEnt(i, 'telRecibe', ev.target.value)} inputMode="tel" /></label>
+                    </div>
+                  </div>
+                ))}
+                <label className="campo" style={{ marginTop: 14 }}>Observaciones de despacho
+                  <textarea rows="2" value={dp.notas || ''} onChange={e => setDesp('notas', e.target.value)} />
+                </label>
+              </fieldset>
+            </section>
+          )}
+
           {/* --- Datos del cliente --- */}
           <section>
             <h3>Cliente</h3>
@@ -1846,7 +2091,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
               <label className="campo">Contacto<input value={d.contacto || ''} onChange={e => set('contacto', e.target.value)} placeholder="Con quién se habla" /></label>
               <label className="campo">Teléfono (ayuda a no repetir)<input value={d.telefono || ''} onChange={e => set('telefono', e.target.value)} inputMode="tel" placeholder="300 123 4567" /></label>
               <label className="campo">Correo<input value={d.correo || ''} onChange={e => set('correo', e.target.value)} type="email" /></label>
-              <label className="campo">Cédula / NIT {d.estado === 'Ganada' ? '*' : '(al confirmar)'}<input value={d.documento || ''} onChange={e => set('documento', e.target.value)} placeholder="Obligatorio si se confirma" /></label>
+              <label className="campo">Cédula / NIT {esGanada(d) ? '*' : '(al confirmar)'}<input value={d.documento || ''} onChange={e => set('documento', e.target.value)} placeholder="Obligatorio si se confirma" /></label>
             </div>
             {/* Posibles cotizaciones del mismo cliente hechas por otra asesora (o por la misma) */}
             {parecidas.length > 0 && (
@@ -1932,10 +2177,11 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
               ? <div className="muted" style={{ marginBottom: 12, fontSize: 14 }}>La cotización nueva queda en <Badge estado="Pendiente" />. El estado avanza cuando se registra lo que dice el cliente.</div>
               : <div className="seg" style={{ marginBottom: 12 }}>
                   {ESTADOS.map(e => (
-                    <button key={e} className={d.estado === e ? 'on' : ''} disabled={!puedePasar(estadoInicial, e)}
-                      title={puedePasar(estadoInicial, e) ? '' : 'Los estados solo avanzan'} onClick={() => set('estado', e)}>{e}</button>
+                    <button key={e} className={d.estado === e ? 'on' : ''} disabled={!puedePasar(estadoInicial, e, maestro)}
+                      title={puedePasar(estadoInicial, e, maestro) ? '' : e === 'Entregada' ? 'Lo marca despachos (perfil Maestro)' : 'Los estados solo avanzan'} onClick={() => set('estado', e)}>{e}</button>
                   ))}
                 </div>}
+            {maestro && !esNueva && ORDEN_ESTADO[d.estado] < ORDEN_ESTADO[estadoInicial] && <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>Perfil Maestro: está devolviendo el estado de {estadoInicial} a {d.estado}.</div>}
             <div className="form">
               {esAbierta(d) &&
                 <label className="campo">Próximo contacto
@@ -1954,6 +2200,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
               </label>
             </div>
           </section>
+          </fieldset>
 
           {/* --- Bitácora de seguimiento --- */}
           <section>
@@ -1990,7 +2237,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
         <div className="modal-pie">
           {error ? <span style={{ color: 'var(--rojo)', marginRight: 'auto' }}>{error}</span>
             : pista && <span className="pista">{pista}</span>}
-          {!esNueva && (confirmarBorrar
+          {!esNueva && (maestro || abierta) && (confirmarBorrar
             ? <button className="btn peligro" onClick={() => onEliminar(d.id)}>¿Seguro? Sí, eliminar</button>
             : <button className="btn peligro" onClick={() => setConfirmarBorrar(true)}>Eliminar</button>)}
           <button className="btn" onClick={onCerrar}>Cancelar</button>
@@ -2008,7 +2255,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
    Pasar a Pendiente / En proceso es directo. Pasar a Ganada o Perdida
    abre la ficha para confirmar el valor de factura o el motivo.
    ===================================================================== */
-function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas }) {
+function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas, maestro }) {
   const [sobre, setSobre] = useState(null); // columna resaltada mientras se arrastra
   const [arrastrada, setArrastrada] = useState(null); // estado de la tarjeta que se arrastra
 
@@ -2023,13 +2270,15 @@ function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas }) {
 
   return (
     <div className="grid">
-      <span className="muted" style={{ fontSize: 12 }}>Arrastre una tarjeta a otra columna para avanzar su estado (los estados solo avanzan).</span>
+      <span className="muted" style={{ fontSize: 12 }}>{maestro
+        ? 'Arrastre una tarjeta a otra columna para cambiar su estado. Perfil Maestro: también puede pasar a Entregada y devolver estados.'
+        : 'Arrastre una tarjeta a otra columna para avanzar su estado (los estados solo avanzan; Entregada la marca despachos).'}</span>
       <div className="tablero">
         {ESTADOS.map(e => {
           // Abiertas: primero las que hay que llamar antes. Cerradas: las más recientes primero.
           const cs = cots.filter(c => c.estado === e).sort((a, b) =>
             esAbierta(a) ? (a.proximo || '9999').localeCompare(b.proximo || '9999') : (b.actualizado || '').localeCompare(a.actualizado || ''));
-          const noSePuede = arrastrada && !puedePasar(arrastrada, e);
+          const noSePuede = arrastrada && !puedePasar(arrastrada, e, maestro);
           return (
             <div key={e} className={'col' + (sobre === e && !noSePuede ? ' sobre' : '') + (noSePuede ? ' bloqueada' : '')}
               onDragOver={ev => { ev.preventDefault(); setSobre(e); }}
@@ -2037,23 +2286,27 @@ function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas }) {
               onDrop={ev => soltar(ev, e)}>
               <div className="col-cab">
                 <Badge estado={e} /><b>{cs.length}</b>
-                <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>{plataCorta(cs.reduce((s, c) => s + (e === 'Ganada' ? c.valorFactura || 0 : totalDe(c)), 0))}</span>
+                <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>{plataCorta(cs.reduce((s, c) => s + (esGanada(c) ? c.valorFactura || 0 : totalDe(c)), 0))}</span>
               </div>
               {cs.map(c => (
-                <div key={c.id} className="tarjeta" draggable={esAbierta(c)}
+                <div key={c.id} className="tarjeta" draggable={esAbierta(c) || maestro}
                   onDragStart={ev => { ev.dataTransfer.setData('text/plain', c.id); setArrastrada(c.estado); }}
                   onDragEnd={() => { setArrastrada(null); setSobre(null); }}
                   onClick={() => abrir(c.id)}>
                   <div className="fila" style={{ justifyContent: 'space-between' }}>
                     <b>{c.cliente}</b><span className="muted" style={{ fontSize: 11 }}>{c.id}</span>
                   </div>
-                  <div style={{ fontWeight: 600, marginTop: 2 }}>{plata(e === 'Ganada' ? c.valorFactura : totalDe(c))}</div>
+                  <div style={{ fontWeight: 600, marginTop: 2 }}>{plata(esGanada(c) ? c.valorFactura : totalDe(c))}</div>
                   <div className="det">{c.tipo}{cantidadDe(c) ? ` · ${cantidadDe(c)} und.` : ''}{c.sede ? ` · ${sedeTexto(c.sede, listas.Sedes)}` : ''}</div>
                   <div className="det">
                     {c.asesora || 'Sin asesor(a)'}
                     {esAbierta(c) && c.proximo && <> · llamar <ProximoTxt c={c} /></>}
                     {e === 'Perdida' && c.motivo && <> · {c.motivo}</>}
                   </div>
+                  {e === 'Por despachar' && (() => {
+                    const dp = despachoDe(c), prox = dp.entregas.filter(x => !x.entregada && x.fecha).map(x => x.fecha).sort()[0];
+                    return <div className="det"><PagoTag p={dp.pago} /> {prox ? <> · entrega <span className={prox < hoyISO() ? 'tarde' : ''}>{fFecha(prox)}</span></> : dp.entregas.length ? '' : ' · sin programar'}</div>;
+                  })()}
                   <TagFria c={c} frio={frio} /> <TagRepetida c={c} repetidas={repetidas} />
                 </div>
               ))}
@@ -2061,6 +2314,94 @@ function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas }) {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================================
+   9b2. PESTAÑA DESPACHOS (perfil Maestro) – las ganadas por entregar
+   Una fila por entrega, ordenadas por fecha. Las que no tienen entregas
+   programadas salen primero.
+   ===================================================================== */
+function Despachos({ cots, listas, abrir }) {
+  const [fEstado, setFEstado] = useState('Por despachar');
+  const [fPago, setFPago] = useState('');
+  const hoy = hoyISO();
+  const ganadas = cots.filter(esGanada);
+  const filas = useMemo(() => {
+    const out = [];
+    ganadas.filter(c => (!fEstado || c.estado === fEstado) && (!fPago || (fPago === '__sin' ? !despachoDe(c).pago : despachoDe(c).pago === fPago))).forEach(c => {
+      const dp = despachoDe(c);
+      if (!dp.entregas.length) out.push({ c, dp, e: null, k: c.id });
+      else dp.entregas.forEach((e, i) => out.push({ c, dp, e, k: c.id + '-' + i, n: i + 1 }));
+    });
+    // Sin programar primero; después por fecha de entrega (las entregadas al final)
+    const orden = x => (!x.e ? '0' : (x.e.entregada || x.c.estado === 'Entregada' ? '2' : '1') + (x.e.fecha || '9999') + (x.e.hora || ''));
+    return out.sort((a, b) => orden(a).localeCompare(orden(b)) || a.c.id.localeCompare(b.c.id));
+  }, [cots, fEstado, fPago]);
+
+  const pendientes = ganadas.filter(c => c.estado === 'Por despachar');
+  const entregasPend = pendientes.flatMap(c => despachoDe(c).entregas.filter(e => !e.entregada));
+  const atrasadas = entregasPend.filter(e => e.fecha && e.fecha < hoy).length;
+  const paraHoy = entregasPend.filter(e => e.fecha === hoy).length;
+  const sinProgramar = pendientes.filter(c => !despachoDe(c).entregas.length).length;
+  const sinPago = pendientes.filter(c => ['', 'Pendiente pago', 'Abono', 'No pago'].includes(despachoDe(c).pago));
+  const saldo = c => { const dp = despachoDe(c); return Math.max(0, (c.valorFactura || 0) - (dp.pago === 'Abono' ? dp.abono || 0 : 0)); };
+
+  return (
+    <div className="grid">
+      <div className="grid kpis">
+        <Kpi ico="camion" lbl="Por despachar" val={pendientes.length} sub={plata(pendientes.reduce((s, c) => s + (c.valorFactura || 0), 0))} />
+        <Kpi ico="calendario" lbl="Entregas para hoy" val={paraHoy} color={paraHoy ? 'var(--ambar)' : undefined} />
+        <Kpi ico="alerta" lbl="Entregas atrasadas" val={atrasadas} color={atrasadas ? 'var(--rojo)' : undefined} sub="Pasó la fecha y no se ha marcado" />
+        <Kpi ico="pausa" lbl="Sin programar" val={sinProgramar} sub="Ganadas sin fecha de entrega" />
+        <Kpi ico="plata" lbl="Pago sin confirmar" val={sinPago.length} color={sinPago.length ? 'var(--ambar)' : undefined} sub={plata(sinPago.reduce((s, c) => s + saldo(c), 0)) + ' por cobrar'} />
+      </div>
+      <div className="card">
+        <div className="fila" style={{ marginBottom: 12 }}>
+          <div className="seg" style={{ width: 360 }}>
+            {[['Por despachar', 'Por despachar'], ['Entregada', 'Entregadas'], ['', 'Todas las ganadas']].map(([v, t]) => (
+              <button key={t} className={fEstado === v ? 'on' : ''} onClick={() => setFEstado(v)}>{t}</button>
+            ))}
+          </div>
+          <select className="inp" value={fPago} onChange={e => setFPago(e.target.value)}>
+            <option value="">Todos los pagos</option>{PAGOS.map(p => <option key={p}>{p}</option>)}
+            <option value="__sin">Sin confirmar</option>
+          </select>
+          <span style={{ flex: 1 }} />
+          <span className="muted" style={{ fontSize: 13 }}>Clic en una fila para llenar el despacho</span>
+        </div>
+        <div className="tabla-wrap">
+          <table>
+            <thead>
+              <tr><th>Entrega</th><th>Cliente</th><th>Sede / armado</th><th className="num">Cant.</th><th>Dirección</th><th>Recibe</th>
+                <th>Pago</th><th>Factura</th><th className="num">Valor factura</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+              {filas.map(({ c, dp, e, k, n }) => {
+                const tarde = e && !e.entregada && c.estado === 'Por despachar' && e.fecha && e.fecha < hoy;
+                return (
+                  <tr key={k} className="clic" onClick={() => abrir(c.id)}>
+                    <td>{!e ? <span className="pago pend">Sin programar</span>
+                      : <><b className={tarde ? 'tarde' : e.fecha === hoy && !e.entregada ? 'hoy' : ''}>{e.fecha ? fFecha(e.fecha) : 'Sin fecha'}</b>{e.hora && <span className="muted"> {e.hora}</span>}
+                        <div className="muted" style={{ fontSize: 12 }}>{dp.entregas.length > 1 ? `Entrega ${n} de ${dp.entregas.length}` : ''}{e.entregada ? (dp.entregas.length > 1 ? ' · ' : '') + 'Entregada ✓' : ''}</div></>}</td>
+                    <td><b>{c.cliente}</b><div className="muted" style={{ fontSize: 12 }}>{c.id}{c.contacto ? ' · ' + c.contacto : ''}{c.telefono ? ' · ' + c.telefono : ''}</div></td>
+                    <td>{sedeTexto(c.sede, listas.Sedes) || <span className="muted">—</span>}{dp.armado && <div className="muted" style={{ fontSize: 12 }}>Arma: {armadoTexto(dp, listas.Sedes)}</div>}</td>
+                    <td className="num">{e ? e.cantidad ?? '—' : cantidadDe(c) ?? '—'}</td>
+                    <td>{e && (e.direccion || e.ciudad) ? <>{e.direccion}<div className="muted" style={{ fontSize: 12 }}>{[e.barrio, e.ciudad].filter(Boolean).join(' · ')}</div></> : <span className="muted">—</span>}</td>
+                    <td>{e && e.recibe ? <>{e.recibe}<div className="muted" style={{ fontSize: 12 }}>{e.telRecibe}</div></> : <span className="muted">—</span>}</td>
+                    <td><PagoTag p={dp.pago} />{dp.pago === 'Abono' && dp.abono > 0 && <div className="muted" style={{ fontSize: 12 }}>Abonó {plata(dp.abono)}</div>}</td>
+                    <td>{dp.factura || <span className="muted">—</span>}</td>
+                    <td className="num">{plata(c.valorFactura)}</td>
+                    <td><Badge estado={c.estado} /></td>
+                  </tr>
+                );
+              })}
+              {filas.length === 0 && <tr><td colSpan="10" className="muted" style={{ textAlign: 'center', padding: 30 }}>No hay despachos con estos filtros.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -2139,6 +2480,7 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
   const [sedes, setSedes] = useState(() => listas.Sedes.map(s => ({ ...s, ppto: P[sedeClave(s)] ?? P[s.nombre] ?? P[sedeEtiqueta(s)] ?? '', _k: uid() })));
   const aTexto = arr => (arr || []).join('\n');
   const [txt, setTxt] = useState(() => ({ Motivos: aTexto(listas.Motivos), Medios: aTexto(listas.Medios) }));
+  const [clave, setClave] = useState({ nueva: '', otra: '' });
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const lineas = t => [...new Set(t.split('\n').map(x => x.trim()).filter(Boolean))];
@@ -2154,6 +2496,11 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
     const nuevas = { ...listas, Sedes: limpias.map(({ codigo, nombre }) => ({ codigo, nombre })), Motivos: lineas(txt.Motivos), Medios: lineas(txt.Medios) };
     if (!nuevas.Motivos.length || !nuevas.Medios.length) return setError('Motivos y medios no pueden quedar vacíos.');
     nuevas.Presupuestos = Object.fromEntries(limpias.filter(s => Number(s.ppto) > 0).map(s => [sedeClave(s), Number(s.ppto)]));
+    if (clave.nueva || clave.otra) {
+      if (clave.nueva.length < 4) return setError('La clave del Maestro debe tener al menos 4 caracteres.');
+      if (clave.nueva !== clave.otra) return setError('Las dos claves del Maestro no coinciden.');
+      nuevas.ClaveMaestro = await huellaClave(clave.nueva);
+    }
     setError(''); setGuardando(true);
     await onGuardar(nuevas);
     setGuardando(false);
@@ -2199,6 +2546,14 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
               </label>
             </div>
           </section>
+          <section>
+            <h3>Clave del perfil Maestro</h3>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Déjelo vacío para no cambiarla. La clave nueva sirve en todos los computadores.</div>
+            <div className="form">
+              <label className="campo">Clave nueva<input type="password" autoComplete="new-password" value={clave.nueva} onChange={e => setClave({ ...clave, nueva: e.target.value })} /></label>
+              <label className="campo">Repita la clave<input type="password" autoComplete="new-password" value={clave.otra} onChange={e => setClave({ ...clave, otra: e.target.value })} /></label>
+            </div>
+          </section>
         </div>
         <div className="modal-pie">
           {error && <span style={{ color: 'var(--rojo)', marginRight: 'auto' }}>{error}</span>}
@@ -2223,7 +2578,7 @@ function agrupar(lista, claveFn) {
     if (!m.has(k)) m.set(k, { clave: k, n: 0, cotizado: 0, vendido: 0, gan: 0, per: 0 });
     const g = m.get(k);
     g.n++; g.cotizado += totalDe(c);
-    if (c.estado === 'Ganada') { g.gan++; g.vendido += c.valorFactura || 0; }
+    if (esGanada(c)) { g.gan++; g.vendido += c.valorFactura || 0; }
     if (c.estado === 'Perdida') g.per++;
   });
   return [...m.values()];
@@ -2270,7 +2625,8 @@ function Analitica({ cots, listas, onDescargarExcel }) {
 
   // --- Indicadores generales
   const suma = (arr, f) => arr.reduce((s, c) => s + f(c), 0);
-  const ganadas = lista.filter(c => c.estado === 'Ganada');
+  const ganadas = lista.filter(esGanada);
+  const porDespachar = ganadas.filter(c => c.estado === 'Por despachar'), entregadas = ganadas.filter(c => c.estado === 'Entregada');
   const perdidas = lista.filter(c => c.estado === 'Perdida');
   const abiertas = lista.filter(esAbierta);
   const cotizado = suma(lista, totalDe);
@@ -2302,6 +2658,8 @@ function Analitica({ cots, listas, onDescargarExcel }) {
       <div className="grid kpis">
         <Kpi ico="archivo" lbl="Total cotizado (estimado)" val={plataCorta(cotizado)} sub={lista.length + ' cotizaciones'} />
         <Kpi ico="plata" lbl="Vendido real (facturado)" val={plataCorta(vendido)} color="var(--forest)" sub={pct(cotizado ? vendido / cotizado : null) + ' de lo cotizado'} />
+        <Kpi ico="camion" lbl="Por despachar" val={plataCorta(suma(porDespachar, c => c.valorFactura || 0))} color="#4b49b8" sub={porDespachar.length + ' ganadas sin entregar'} />
+        <Kpi ico="ok" lbl="Entregado" val={plataCorta(suma(entregadas, c => c.valorFactura || 0))} color="var(--forest)" sub={entregadas.length + ' entregadas'} />
         <Kpi ico="ok" lbl="Tasa de cierre" val={pct(cerradas ? ganadas.length / cerradas : null)} sub={`${ganadas.length} ganadas de ${cerradas} cerradas`} />
         <Kpi ico="reloj" lbl="En juego (abiertas)" val={plataCorta(suma(abiertas, totalDe))} color="var(--azul)" sub={abiertas.length + ' por cerrar'} />
         <Kpi ico="no" lbl="Perdido" val={plataCorta(suma(perdidas, totalDe))} color="var(--rojo)" sub={perdidas.length + ' perdidas'} />
@@ -2315,7 +2673,7 @@ function Analitica({ cots, listas, onDescargarExcel }) {
           <h2>Cotizado por estado</h2>
           {porEstado.map(x => (
             <div key={x.e} className="fila" style={{ marginBottom: 10 }}>
-              <span style={{ width: 90 }}><Badge estado={x.e} /></span>
+              <span style={{ width: 115 }}><Badge estado={x.e} /></span>
               <span style={{ flex: 1 }}><Barra v={x.v} max={maxEstado} /></span>
               <span className="num" style={{ width: 150, textAlign: 'right' }}>{plata(x.v)}</span>
               <span className="muted" style={{ width: 40, textAlign: 'right' }}>{x.n}</span>
@@ -2341,6 +2699,7 @@ function Analitica({ cots, listas, onDescargarExcel }) {
         <TablaGrupo titulo="Por sede" presupuestos={presupuestos} fmtClave={k => (k === 'Sin sede' ? k : sedeTexto(k, sedes))}
           filas={agrupar(lista, c => sedeClaveDe(c.sede, sedes) || 'Sin sede').sort((a, b) => b.vendido - a.vendido || b.cotizado - a.cotizado)} />
         <TablaGrupo titulo="Por tipo" filas={agrupar(lista, c => c.tipo).sort((a, b) => b.cotizado - a.cotizado)} />
+        <TablaGrupo titulo="Ganadas por tipo de factura" filas={agrupar(ganadas, c => despachoDe(c).factura || 'Sin definir').sort((a, b) => b.vendido - a.vendido)} />
         <TablaGrupo titulo="Por asesor(a)" filas={agrupar(lista, c => c.asesora || 'Sin asesor(a)').sort((a, b) => b.cotizado - a.cotizado)} />
         <TablaGrupo titulo="Por mes de cotización" fmtClave={fMes}
           filas={agrupar(lista, c => (c.fecha ? c.fecha.slice(0, 7) : 'Sin fecha')).sort((a, b) => a.clave.localeCompare(b.clave))} />
@@ -2359,7 +2718,7 @@ function Analitica({ cots, listas, onDescargarExcel }) {
 function armarDatos(registros, listas) {
   const vivos = [...registros.values()].filter(r => r && r.cot && !r.eliminado);
   return {
-    cots: vivos.map(r => normalizarCot({ ...r.cot, id: r.id, estado: ESTADOS.includes(r.cot.estado) ? r.cot.estado : 'Pendiente', _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
+    cots: vivos.map(r => normalizarCot({ ...r.cot, id: r.id, estado: normEstado(r.cot.estado), _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
     segs: vivos.flatMap(r => (r.segs || []).map(sg => ({ ...sg, idCot: r.id, _k: sg._k || uid() }))),
     eliminadas: [...registros.values()].filter(r => r && r.cot && r.eliminado).map(r => ({ ...r.cot, id: r.id, _copias: r._copias })),
     listas,
@@ -2542,6 +2901,7 @@ function App() {
   const asesorasConocidas = useMemo(() =>
     [...new Set([...datos.listas.Asesoras, ...datos.cots.map(c => c.asesora)].filter(Boolean))].sort(), [datos]);
 
+  const maestro = !!(yo && yo.perfil === 'maestro');
   // Lo que se ve en Inicio, Cotizaciones y Tablero: todas o solo las mías
   const base = verTodas || !yo ? datos.cots : datos.cots.filter(c => c.asesora === yo.nombre);
   // Filtros (empresa, contacto, NIT, asesora, sede, tipo): los mismos en todas las pestañas
@@ -2584,13 +2944,32 @@ function App() {
   // Cambio de estado desde el tablero
   async function cambiarEstado(id, estado) {
     const antes = datos.cots.find(c => c.id === id);
-    if (antes && !puedePasar(antes.estado, estado)) return avisar(`Los estados solo avanzan: "${antes.estado}" no puede pasar a "${estado}".`, true);
-    if (estado === 'Ganada') { abrirCot(id, 'acepto'); return; }
+    if (antes && !puedePasar(antes.estado, estado, maestro)) return avisar(estado === 'Entregada' ? 'Marcar como entregada lo hace despachos (perfil Maestro).' : `Los estados solo avanzan: "${antes.estado}" no puede pasar a "${estado}".`, true);
+    // A ganada o perdida (desde otro estado) se abre la ficha para confirmar factura o motivo
+    if (estado === 'Por despachar' && !esGanada(antes)) { abrirCot(id, 'acepto'); return; }
+    if (estado === 'Entregada' && !esGanada(antes)) { abrirCot(id, 'acepto'); avisar('Primero confirme la venta; luego márquela como entregada.'); return; }
     if (estado === 'Perdida') { abrirCot(id, 'nointeresa'); return; }
-    const actual = datos.cots.find(c => c.id === id);
-    const r = await escribirCot({ ...actual, estado, actualizado: hoyISO() }, datos.segs.filter(sg => sg.idCot === id));
+    const r = await escribirCot({ ...antes, estado, actualizado: hoyISO() }, datos.segs.filter(sg => sg.idCot === id));
     if (r.conflicto) { avisar(`${r.conflicto.por} acaba de cambiar esta cotización. Intente de nuevo.`, true); leerTodo(); }
     else if (r.error) avisar(r.error, true);
+    else if (ORDEN_ESTADO[estado] < ORDEN_ESTADO[antes.estado]) avisar(`${antes.cliente}: se devolvió a ${estado}.`);
+  }
+
+  // Entrar como Maestro: la clave se compara con la de listas.json (se lee fresca).
+  // Si todavía no hay clave, la primera persona que entra como Maestro la crea.
+  async function verificarMaestro(clave, repetida) {
+    try {
+      const frescas = await leerListas(raiz);
+      const h = await huellaClave(clave);
+      if (frescas.ClaveMaestro) return h === frescas.ClaveMaestro ? { ok: true } : { error: 'Clave incorrecta.' };
+      if (repetida == null) return { crear: true };
+      if (clave.length < 4) return { error: 'La clave debe tener al menos 4 caracteres.' };
+      if (clave !== repetida) return { error: 'Las dos claves no coinciden.' };
+      const nuevas = { ...frescas, ClaveMaestro: h };
+      await escribirListas(raiz, nuevas);
+      setListas(nuevas);
+      return { ok: true };
+    } catch (e) { return { error: 'No se pudo revisar la clave: ' + e.message }; }
   }
 
   // Eliminar = mandar a la papelera (se puede recuperar)
@@ -2611,7 +2990,8 @@ function App() {
     try {
       // Se conserva la lista de asesoras más reciente de la carpeta (pudo cambiar mientras se editaba)
       const actuales = await leerListas(raiz);
-      const final = { ...nuevas, Asesoras: [...new Set([...(actuales.Asesoras || []), ...(nuevas.Asesoras || [])])] };
+      const final = { ...nuevas, Asesoras: [...new Set([...(actuales.Asesoras || []), ...(nuevas.Asesoras || [])])],
+        ClaveMaestro: nuevas.ClaveMaestro !== listas.ClaveMaestro ? nuevas.ClaveMaestro : actuales.ClaveMaestro };
       await escribirListas(raiz, final);
       setListas(final); setVerAjustes(false); avisar('Ajustes guardados');
     } catch (e) { avisar('No se pudieron guardar los ajustes: ' + e.message, true); }
@@ -2702,18 +3082,21 @@ function App() {
 
   // --- Pantalla 2: ¿quién es? (nombre e iniciales para los IDs)
   if (!yo || editandoYo) {
-    return <QuienSoy asesoras={asesorasConocidas} cots={datos.cots} actual={yo}
+    return <QuienSoy asesoras={asesorasConocidas} cots={datos.cots} actual={yo} hayClave={!!datos.listas.ClaveMaestro} verificarMaestro={verificarMaestro}
       onListo={u => { setYo(u); recordar.set('yo', JSON.stringify(u)); setEditandoYo(false); }}
       onCancelar={yo ? () => setEditandoYo(false) : null} />;
   }
 
   // --- Pantalla 3: la aplicación
+  // Perfil Cotizaciones: Inicio, Cotizaciones y Tablero. Maestro: además Despachos, Analítica y las herramientas.
   const PESTANAS = [
     { k: 'inicio', t: 'Inicio', ico: 'casa' },
     { k: 'cotizaciones', t: 'Cotizaciones', ico: 'lista' },
     { k: 'tablero', t: 'Tablero', ico: 'tablero' },
-    { k: 'analitica', t: 'Analítica', ico: 'grafica' },
+    ...(maestro ? [{ k: 'despachos', t: 'Despachos', ico: 'camion' }, { k: 'analitica', t: 'Analítica', ico: 'grafica' }] : []),
   ];
+  const tabActual = PESTANAS.some(p => p.k === tab) ? tab : 'inicio';
+  const porDespacharN = maestro ? datos.cots.filter(c => c.estado === 'Por despachar').length : 0;
   const hoy = hoyISO();
   const atrasadas = base.filter(c => esAbierta(c) && c.proximo && c.proximo < hoy).length;
   const haceSeg = sync.hora ? Math.round((Date.now() - sync.hora) / 1000) : null;
@@ -2728,47 +3111,49 @@ function App() {
           <span>Control de Cotizaciones</span>
         </div>
         {PESTANAS.map(p => (
-          <button key={p.k} className={'nav' + (tab === p.k ? ' on' : '')} onClick={() => setTab(p.k)}>
+          <button key={p.k} className={'nav' + (tabActual === p.k ? ' on' : '')} onClick={() => setTab(p.k)}>
             <Icono n={p.ico} />{p.t}
             {p.k === 'inicio' && atrasadas > 0 && <span className="cuenta" title="Atrasadas">{atrasadas}</span>}
+            {p.k === 'despachos' && porDespacharN > 0 && <span className="cuenta" style={{ background: '#5856d6', color: '#fff' }} title="Por despachar">{porDespacharN}</span>}
           </button>
         ))}
         <div className="pie">
-          <div className="fila" style={{ gap: 6 }}><Icono n="usuario" s={14} /><b>{yo.nombre}</b><span className="muted">({yo.iniciales})</span></div>
+          <div className="fila" style={{ gap: 6 }}><Icono n="usuario" s={14} /><b>{yo.nombre}</b><span className="muted">({yo.iniciales})</span>{maestro && <span className="perfil-chip">Maestro</span>}</div>
           <div className="fila" style={{ gap: 6, marginTop: 4 }}><Icono n="nube" s={14} /><span style={{ wordBreak: 'break-all' }}>{raiz.name}</span></div>
           <div className="fila" style={{ marginTop: 10 }}>
-            <button className="btn peq" onClick={() => setVerRespaldos(true)}><Icono n="historial" s={14} />Respaldos</button>
-            <button className="btn peq" onClick={() => importarRef.current.click()}><Icono n="subir" s={14} />Importar Excel</button>
+            {maestro && <button className="btn peq" onClick={() => setVerRespaldos(true)}><Icono n="historial" s={14} />Respaldos</button>}
+            {maestro && <button className="btn peq" onClick={() => importarRef.current.click()}><Icono n="subir" s={14} />Importar Excel</button>}
             <button className="btn peq" onClick={() => setEditandoYo(true)}><Icono n="usuario" s={14} />Cambiar usuario</button>
-            <button className="btn peq" onClick={() => setVerAjustes(true)}><Icono n="ajustes" s={14} />Ajustes</button>
+            {maestro && <button className="btn peq" onClick={() => setVerAjustes(true)}><Icono n="ajustes" s={14} />Ajustes</button>}
           </div>
         </div>
       </aside>
 
       <div className="contenido">
         <header className="barra-sup">
-          <h1 className="titulo">{PESTANAS.find(p => p.k === tab).t}</h1>
+          <h1 className="titulo">{PESTANAS.find(p => p.k === tabActual).t}</h1>
           <span className="estado-arch" title={sync.error || 'La carpeta se revisa sola cada ' + SEGUNDOS_REVISION + ' segundos'}>
             <span className={'punto' + (sync.error ? ' sucio' : '')} />
             {sync.error ? 'Sin conexión con la carpeta' : sync.leyendo ? 'Sincronizando…' : haceSeg != null ? `Sincronizado hace ${haceSeg < 5 ? 'un momento' : haceSeg + ' s'}` : ''}
           </span>
           <span className="esp" />
-          {tab !== 'analitica' && (
+          {tabActual !== 'analitica' && tabActual !== 'despachos' && (
             <div className="seg" style={{ width: 170 }} title="Ver todas las cotizaciones o solo las mías">
               <button className={verTodas ? 'on' : ''} onClick={() => { setVerTodas(true); recordar.set('verTodas', 'si'); }}>Todas</button>
               <button className={!verTodas ? 'on' : ''} onClick={() => { setVerTodas(false); recordar.set('verTodas', 'no'); }}>Mías</button>
             </div>
           )}
           <button className="btn" onClick={() => leerTodo(raiz, { silencioso: false })}><Icono n="refrescar" s={16} />Actualizar</button>
-          <button className="btn lima" onClick={generarReporte}><Icono n="archivo" s={16} />Reporte Excel</button>
+          {maestro && <button className="btn lima" onClick={generarReporte}><Icono n="archivo" s={16} />Reporte Excel</button>}
         </header>
 
         <main>
-          <BarraFiltros filtros={filtros} setFiltros={setFiltros} asesoras={asesorasConocidas} sedes={datos.listas.Sedes} />
-          {tab === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
-          {tab === 'cotizaciones' && <Listado cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} nueva={nuevaCot} frio={frio} repetidas={repetidas} />}
-          {tab === 'tablero' && <Tablero cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} />}
-          {tab === 'analitica' && <Analitica cots={paraAnalitica} listas={datos.listas} onDescargarExcel={descargarExcel} />}
+          <BarraFiltros filtros={filtros} setFiltros={setFiltros} asesoras={asesorasConocidas} sedes={datos.listas.Sedes} maestro={maestro} />
+          {tabActual === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
+          {tabActual === 'cotizaciones' && <Listado cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} nueva={nuevaCot} frio={frio} repetidas={repetidas} />}
+          {tabActual === 'tablero' && <Tablero cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} maestro={maestro} />}
+          {tabActual === 'despachos' && <Despachos cots={paraAnalitica} listas={datos.listas} abrir={id => abrirCot(id)} />}
+          {tabActual === 'analitica' && <Analitica cots={paraAnalitica} listas={datos.listas} onDescargarExcel={descargarExcel} />}
         </main>
       </div>
 
@@ -2781,6 +3166,7 @@ function App() {
           listas={datos.listas}
           asesorasConocidas={asesorasConocidas}
           usuario={yo.nombre}
+          maestro={maestro}
           accionInicial={accionIni}
           onGuardar={guardarCot}
           onEliminar={eliminarCot}
@@ -2789,8 +3175,8 @@ function App() {
         />
       )}
 
-      {verAjustes && <PanelAjustes listas={datos.listas} onGuardar={guardarAjustes} onCerrar={() => setVerAjustes(false)} />}
-      {verRespaldos && <PanelRespaldos raiz={raiz} eliminadas={datos.eliminadas} onRecuperar={recuperarCot} onRestaurarTodo={restaurarTodo} onCerrar={() => setVerRespaldos(false)} />}
+      {verAjustes && maestro && <PanelAjustes listas={datos.listas} onGuardar={guardarAjustes} onCerrar={() => setVerAjustes(false)} />}
+      {verRespaldos && maestro && <PanelRespaldos raiz={raiz} eliminadas={datos.eliminadas} onRecuperar={recuperarCot} onRestaurarTodo={restaurarTodo} onCerrar={() => setVerRespaldos(false)} />}
 
       {toast && <div className={'toast' + (toast.error ? ' error' : '')}>{toast.msg}</div>}
     </div>
@@ -2802,8 +3188,13 @@ function App() {
    Se recuerda en este navegador. Las iniciales no pueden ser las de otra
    asesora que ya creó cotizaciones (así nunca se repiten los IDs).
    --------------------------------------------------------------------- */
-function QuienSoy({ asesoras, cots, actual, onListo, onCancelar }) {
+function QuienSoy({ asesoras, cots, actual, hayClave, verificarMaestro, onListo, onCancelar }) {
   const [nombre, setNombre] = useState(actual ? actual.nombre : '');
+  const [perfil, setPerfil] = useState(actual && actual.perfil === 'maestro' ? 'maestro' : 'cotizaciones');
+  const [clave, setClave] = useState('');
+  const [clave2, setClave2] = useState('');
+  const [crear, setCrear] = useState(false);   // todavía no hay clave de Maestro: se crea ahora
+  const [revisando, setRevisando] = useState(false);
   const [ini, setIni] = useState(actual ? actual.iniciales : '');
   const [tocoIni, setTocoIni] = useState(false); // true cuando la persona escribe sus iniciales a mano
   const [error, setError] = useState('');
@@ -2811,14 +3202,24 @@ function QuienSoy({ asesoras, cots, actual, onListo, onCancelar }) {
   const sugeridas = actual && norm(nombre) === norm(actual.nombre) ? actual.iniciales : inicialesDe(nombre);
   const iniciales = (tocoIni ? ini : sugeridas).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 
-  function listo() {
+  async function listo() {
     const n = nombre.trim();
     if (!n) return setError('Escriba su nombre.');
     if (iniciales.length < 2) return setError('Las iniciales deben tener 2 a 4 letras.');
     // ¿Alguien más ya creó cotizaciones con estas iniciales?
     const otro = cots.find(c => c.id.startsWith(`COT-${iniciales}-`) && c.creadoPor && norm(c.creadoPor) !== norm(n));
     if (otro) return setError(`Las iniciales ${iniciales} ya las usa ${otro.creadoPor}. Escoja otras (por ejemplo, agregue una letra).`);
-    onListo({ nombre: n, iniciales });
+    // Maestro: pide la clave, salvo que este computador ya hubiera entrado como Maestro con este mismo nombre
+    const yaEra = actual && actual.perfil === 'maestro' && norm(actual.nombre) === norm(n);
+    if (perfil === 'maestro' && !yaEra) {
+      if (!clave) return setError(crear || !hayClave ? 'Cree la clave del perfil Maestro.' : 'Escriba la clave del perfil Maestro.');
+      setRevisando(true);
+      const r = await verificarMaestro(clave, crear ? clave2 : null);
+      setRevisando(false);
+      if (r.crear) { setCrear(true); return setError('Todavía no hay clave de Maestro: repítala para crearla.'); }
+      if (r.error) return setError(r.error);
+    }
+    onListo({ nombre: n, iniciales, perfil });
   }
 
   return (
@@ -2835,10 +3236,26 @@ function QuienSoy({ asesoras, cots, actual, onListo, onCancelar }) {
           <label className="campo">Iniciales para sus cotizaciones (COT-{iniciales || '??'}-0001)
             <input value={iniciales} maxLength={4} onChange={e => { setIni(e.target.value); setTocoIni(true); setError(''); }} />
           </label>
+          <div className="campo">Perfil
+            <div className="perfiles">
+              <button type="button" className={'perfil-op' + (perfil === 'cotizaciones' ? ' on' : '')} onClick={() => { setPerfil('cotizaciones'); setError(''); }}>
+                <b>Cotizaciones</b><span>Crea cotizaciones y les hace seguimiento.</span></button>
+              <button type="button" className={'perfil-op' + (perfil === 'maestro' ? ' on' : '')} onClick={() => { setPerfil('maestro'); setError(''); }}>
+                <b><Icono n="candado" s={13} /> Maestro</b><span>Todo: despachos, analítica, ajustes y respaldos. Pide clave.</span></button>
+            </div>
+          </div>
+          {perfil === 'maestro' && !(actual && actual.perfil === 'maestro' && norm(actual.nombre) === norm(nombre)) && (
+            <div className="form" style={{ gridTemplateColumns: crear ? '1fr 1fr' : '1fr' }}>
+              <label className="campo">{crear || !hayClave ? 'Cree la clave de Maestro' : 'Clave de Maestro'}
+                <input type="password" autoComplete={crear ? 'new-password' : 'current-password'} value={clave} onChange={e => { setClave(e.target.value); setError(''); }} onKeyDown={e => e.key === 'Enter' && listo()} />
+              </label>
+              {crear && <label className="campo">Repita la clave<input type="password" autoComplete="new-password" value={clave2} onChange={e => { setClave2(e.target.value); setError(''); }} onKeyDown={e => e.key === 'Enter' && listo()} /></label>}
+            </div>
+          )}
           {error && <div style={{ color: 'var(--rojo)', fontWeight: 600, fontSize: 14 }}>{error}</div>}
           <div className="fila" style={{ justifyContent: 'flex-end' }}>
             {onCancelar && <button className="btn" onClick={onCancelar}>Cancelar</button>}
-            <button className="btn pri" onClick={listo}>Continuar</button>
+            <button className="btn pri" onClick={listo} disabled={revisando}>{revisando ? 'Revisando…' : 'Continuar'}</button>
           </div>
         </div>
       </div>
