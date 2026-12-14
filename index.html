@@ -1315,6 +1315,8 @@ function buscarParecidas(c, cots) {
 const EN_MARCO = (() => { try { return window.self !== window.top; } catch { return true; } })();
 const SOPORTA_CARPETA = typeof window.showDirectoryPicker === 'function' && !EN_MARCO;
 const SEGUNDOS_REVISION = 20;
+// Versión de la página. Se anota en listas.json: si una copia más vieja abre la carpeta, avisa.
+const VERSION_APP = 3;
 const RESPALDOS_MAX = 30;
 // Nombre de archivo de una cotización. El grupo 2 captura el sufijo que OneDrive
 // agrega a las copias en conflicto (ej. "COT-AN-0001-PC-ANA.json").
@@ -1442,9 +1444,28 @@ async function leerListas(raiz) {
   if (!listas.Sedes.length) listas.Sedes = SEDES_DEF;
   listas.Presupuestos = (l && l.Presupuestos && typeof l.Presupuestos === 'object') ? l.Presupuestos : { ...PRESUPUESTOS_DEF };
   listas.ClaveMaestro = l && typeof l.ClaveMaestro === 'string' ? l.ClaveMaestro : '';
+  listas.VersionApp = (l && Number(l.VersionApp)) || 0;
   return listas;
 }
-const escribirListas = (raiz, listas) => escribirArchivo(raiz, 'listas.json', JSON.stringify(listas, null, 1));
+const escribirListas = (raiz, listas) => escribirArchivo(raiz, 'listas.json', JSON.stringify({ ...listas, VersionApp: Math.max(Number(listas.VersionApp) || 0, VERSION_APP) }, null, 1));
+
+// Si una pantalla falla, se muestra el error en vez de dejar la página en blanco
+class Protegido extends React.Component {
+  constructor(p) { super(p); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) { console.error('Error en pantalla', error, info); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="card" style={{ borderColor: '#f3c3bd' }}>
+        <h2 style={{ color: 'var(--rojo)' }}>Esta pantalla tuvo un error</h2>
+        <div className="muted" style={{ marginBottom: 12 }}>Los datos están bien guardados en la carpeta. Pruebe recargar la página (F5). Si se repite, mande una foto de este mensaje:</div>
+        <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, background: '#fafafa', padding: 10, borderRadius: 8 }}>{String(this.state.error && (this.state.error.stack || this.state.error.message || this.state.error)).slice(0, 800)}</pre>
+        {this.props.onVolver && <button className="btn pri" onClick={() => { this.setState({ error: null }); this.props.onVolver(); }}>Volver al inicio</button>}
+      </div>
+    );
+  }
+}
 
 // Copia diaria de todo en respaldos/AAAA-MM-DD.json (la hace el primero que abre en el día)
 async function respaldoDiario(raiz, registros, listas) {
@@ -2785,7 +2806,7 @@ function App() {
       const r = await leerTodo(handle);
       if (r) {
         // Si la carpeta es nueva, se crean listas.json y las subcarpetas
-        if (!(await leerJSON(handle, 'listas.json'))) await escribirListas(handle, r.ls);
+        if (!(await leerJSON(handle, 'listas.json')) || r.ls.VersionApp < VERSION_APP) await escribirListas(handle, r.ls);
         respaldoDiario(handle, r.regs, r.ls);
         avisar(`Conectado a "${handle.name}": ${[...r.regs.values()].filter(x => !x.eliminado).length} cotizaciones`);
       }
@@ -3148,12 +3169,15 @@ function App() {
         </header>
 
         <main>
+          {datos.listas.VersionApp > VERSION_APP && <div className="aviso" style={{ margin: 0 }}><Icono n="alerta" s={16} />Esta copia de la página es vieja: alguien ya usa una versión más nueva con esta carpeta. Use la página de GitHub o descargue la nueva para que todo funcione bien.</div>}
           <BarraFiltros filtros={filtros} setFiltros={setFiltros} asesoras={asesorasConocidas} sedes={datos.listas.Sedes} maestro={maestro} />
+          <Protegido key={tabActual} onVolver={() => setTab('inicio')}>
           {tabActual === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
           {tabActual === 'cotizaciones' && <Listado cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} nueva={nuevaCot} frio={frio} repetidas={repetidas} />}
           {tabActual === 'tablero' && <Tablero cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} maestro={maestro} />}
           {tabActual === 'despachos' && <Despachos cots={paraAnalitica} listas={datos.listas} abrir={id => abrirCot(id)} />}
           {tabActual === 'analitica' && <Analitica cots={paraAnalitica} listas={datos.listas} onDescargarExcel={descargarExcel} />}
+          </Protegido>
         </main>
       </div>
 
@@ -3265,7 +3289,7 @@ function QuienSoy({ asesoras, cots, actual, hayClave, verificarMaestro, onListo,
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+ReactDOM.createRoot(document.getElementById('root')).render(<Protegido><App /></Protegido>);
 </script>
 </body>
 </html>
