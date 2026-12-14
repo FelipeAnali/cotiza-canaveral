@@ -36,7 +36,7 @@ const esperar = ms => new Promise(ok => setTimeout(ok, ms));
         const campo = t => page.locator('.modal label.campo', { hasText: t });
         await campo('Cliente / Empresa').locator('input').fill(cliente);
         await campo('Teléfono').locator('input').fill('31' + String(10000000 + n * 1000 + i));
-        await campo(/^Sede/).locator('select').selectOption(pick(SEDES));
+        await campo(/^Sede/).locator('input').fill(pick(SEDES));
         const tipo = pick(TIPOS);
         await campo(/^Tipo \*/).locator('select').selectOption(tipo);
         if (tipo === 'Mercancía') await campo(/^Valor total/).locator('input').fill(String(500000 + i));

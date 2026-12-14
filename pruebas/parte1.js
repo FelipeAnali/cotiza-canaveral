@@ -24,8 +24,17 @@ const hoy = new Date().toISOString().slice(0, 10);
   await m.locator('label.campo', { hasText: 'Cliente / Empresa' }).locator('input').fill('Empresa Prueba Productos');
   await m.locator('label.campo', { hasText: 'Contacto' }).first().locator('input').fill('Laura Méndez');
   await m.locator('label.campo', { hasText: 'Cédula / NIT' }).locator('input').fill('901.222.333-4');
-  await m.locator('label.campo', { hasText: /^Sede/ }).locator('select').selectOption('006');
-  R.sedes_en_lista = await m.locator('label.campo', { hasText: /^Sede/ }).locator('option').count() - 1;
+  // Sede: se escribe el código "6" y el nombre se llena solo
+  await m.locator('label.campo', { hasText: 'Código sede' }).locator('input').fill('6');
+  R.codigo_6_llena_nombre = await m.locator('label.campo', { hasText: /^Sede/ }).locator('input').inputValue();
+  // …y al revés: se escribe el nombre y se llena el código
+  await m.locator('label.campo', { hasText: 'Código sede' }).locator('input').fill('');
+  await m.locator('label.campo', { hasText: /^Sede/ }).locator('input').fill('sc tulua');
+  R.nombre_llena_codigo = await m.locator('label.campo', { hasText: 'Código sede' }).locator('input').inputValue();
+  await m.locator('label.campo', { hasText: 'Código sede' }).locator('input').fill('999');
+  R.codigo_inexistente = await m.locator('label.campo', { hasText: /^Sede/ }).locator('span').first().textContent().catch(() => '');
+  await m.locator('label.campo', { hasText: 'Código sede' }).locator('input').fill('006');
+  R.sedes_en_lista = await m.locator('#lista-nom-sedes option').count();
   const prod = i => m.locator('.producto').nth(i);
   await prod(0).locator('select').selectOption('Ancheta personalizada');
   await prod(0).locator('label.campo', { hasText: 'Producto' }).locator('input').fill('Farolito');

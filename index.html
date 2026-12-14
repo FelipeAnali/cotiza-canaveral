@@ -1710,6 +1710,26 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
   }
 
   const atajo = n => set('proximo', sumarDias(hoyISO(), n));
+
+  // Sede: dos campos (código y nombre). Al escribir uno, si coincide con una sede, se llena el otro.
+  const sedeIni = buscarSede(cot.sede, listas.Sedes);
+  const [codTxt, setCodTxt] = useState(sedeIni ? sedeIni.codigo : '');
+  const [nomTxt, setNomTxt] = useState(sedeIni ? sedeIni.nombre : (cot.sede || ''));
+  function elegirSede(campo, v) {
+    const t = v.trim();
+    let s = null;
+    if (campo === 'cod') {
+      setCodTxt(v);
+      // "6", "06" y "006" son el mismo código
+      s = t ? listas.Sedes.find(x => x.codigo && (x.codigo === t || (/^\d+$/.test(t) && /^\d+$/.test(x.codigo) && Number(x.codigo) === Number(t)))) : null;
+      if (s) setNomTxt(s.nombre); else if (buscarSede(nomTxt, listas.Sedes)) setNomTxt('');
+    } else {
+      setNomTxt(v);
+      s = t ? listas.Sedes.find(x => norm(x.nombre) === norm(t)) : null;
+      if (s) setCodTxt(s.codigo); else if (codTxt && listas.Sedes.some(x => x.codigo === codTxt)) setCodTxt('');
+    }
+    set('sede', s ? sedeClave(s) : '');
+  }
   // Si la cotización tiene una sede escrita a mano que no está en la lista, se muestra igual
   const sedeSuelta = d.sede && !buscarSede(d.sede, listas.Sedes) ? d.sede : null;
 
@@ -1795,12 +1815,16 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, a
                 <input list="lista-asesoras" value={d.asesora || ''} onChange={e => set('asesora', e.target.value)} />
                 <datalist id="lista-asesoras">{asesorasConocidas.map(a => <option key={a} value={a} />)}</datalist>
               </label>
+              {/* Sede: código y nombre por separado; al escribir uno se llena el otro */}
+              <label className="campo">Código sede
+                <input list="lista-cod-sedes" value={codTxt} onChange={e => elegirSede('cod', e.target.value)} placeholder="Ej: 006" inputMode="numeric" />
+                <datalist id="lista-cod-sedes">{listas.Sedes.filter(s => s.codigo).map(s => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}</datalist>
+              </label>
               <label className="campo">Sede (para dónde se cotiza){listas.Sedes.length ? ' *' : ''}
-                <select value={d.sede || ''} onChange={e => set('sede', e.target.value)}>
-                  <option value="">Escoger…</option>
-                  {sedeSuelta && <option value={sedeSuelta}>{sedeSuelta} (no está en la lista)</option>}
-                  {listas.Sedes.map(s => <option key={sedeClave(s)} value={sedeClave(s)}>{sedeEtiqueta(s)}</option>)}
-                </select>
+                <input list="lista-nom-sedes" value={nomTxt} onChange={e => elegirSede('nom', e.target.value)} placeholder="Escriba o escoja la sede" />
+                <datalist id="lista-nom-sedes">{listas.Sedes.map(s => <option key={sedeClave(s)} value={s.nombre}>{s.codigo}</option>)}</datalist>
+                {(codTxt || nomTxt) && !d.sede && <span style={{ color: 'var(--rojo)', fontSize: 12 }}>No está en la lista de sedes (se agrega en Ajustes).</span>}
+                {sedeSuelta && <span className="muted" style={{ fontSize: 12 }}>Sede escrita antes a mano: escoja la de la lista.</span>}
               </label>
               <label className="campo">Fecha cotización<input type="date" value={d.fecha || ''} onChange={e => set('fecha', e.target.value || null)} /></label>
             </div>

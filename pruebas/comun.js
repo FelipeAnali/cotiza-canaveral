@@ -53,6 +53,7 @@ async function abrirPC(browser, nombrePC, usuario) {
   await page.goto(URL);
   await page.getByRole('button', { name: /Escoger la carpeta compartida/ }).click();
   await page.waitForSelector('.lateral', { timeout: 120000 });
+  await page.waitForFunction(() => /Conectado/.test(document.querySelector('.toast')?.textContent || ''), null, { timeout: 120000 });
   return { page, ctx, errores, nombrePC, usuario };
 }
 
