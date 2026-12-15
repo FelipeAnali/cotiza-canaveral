@@ -943,7 +943,8 @@ function normSedes(arr) {
 function buscarSede(valor, sedes) {
   if (!valor) return null;
   const n = norm(valor), sinSC = t => norm(t).replace(/^sc /, '');
-  return sedes.find(s => s.codigo && s.codigo === String(valor).trim())
+  const t = String(valor).trim();
+  return sedes.find(s => s.codigo && (s.codigo === t || (/^\d+$/.test(t) && /^\d+$/.test(s.codigo) && Number(s.codigo) === Number(t))))
     || sedes.find(s => norm(s.nombre) === n || norm(sedeEtiqueta(s)) === n)
     || sedes.find(s => sinSC(s.nombre) === sinSC(valor))
     || unicaQueContiene(valor, sedes) || null;
@@ -1445,6 +1446,9 @@ async function leerListas(raiz) {
   listas.Presupuestos = (l && l.Presupuestos && typeof l.Presupuestos === 'object') ? l.Presupuestos : { ...PRESUPUESTOS_DEF };
   listas.ClaveMaestro = l && typeof l.ClaveMaestro === 'string' ? l.ClaveMaestro : '';
   listas.VersionApp = (l && Number(l.VersionApp)) || 0;
+  listas.Asesoras = [...new Set((listas.Asesoras || []).map(txt).filter(Boolean))];
+  ['Motivos', 'Medios'].forEach(k => { listas[k] = (listas[k] || []).map(txt).filter(Boolean); if (!listas[k].length) listas[k] = LISTAS_DEF[k]; });
+  listas.Presupuestos = Object.fromEntries(Object.entries(listas.Presupuestos || {}).map(([k, v]) => [k, aNum(v)]).filter(([, v]) => v > 0));
   return listas;
 }
 const escribirListas = (raiz, listas) => escribirArchivo(raiz, 'listas.json', JSON.stringify({ ...listas, VersionApp: Math.max(Number(listas.VersionApp) || 0, VERSION_APP) }, null, 1));
@@ -2735,13 +2739,42 @@ function Analitica({ cots, listas, onDescargarExcel }) {
    carpeta cada SEGUNDOS_REVISION segundos y escribe cada cambio.
    ===================================================================== */
 
+// Deja cada dato con el tipo que la página espera (textos, números, fechas AAAA-MM-DD).
+// Así un dato raro (editado a mano, de un Excel extraño o de una versión vieja) no tumba la página.
+const txt = v => (v == null ? '' : typeof v === 'object' ? (v.nombre != null ? String(v.codigo || v.nombre) : '') : String(v));
+const sinoTxt = v => v === true || /^(si|sí|x|ok|true|1)$/i.test(String(v ?? '').trim());
+function sanearCot(c) {
+  const o = { ...c };
+  ['id', 'cliente', 'contacto', 'documento', 'telefono', 'correo', 'asesora', 'respuesta', 'obs', 'motivo', 'creadoPor', 'huella', 'sede', 'tipo'].forEach(k => { if (k in o) o[k] = txt(o[k]); });
+  ['fecha', 'proximo', 'fechaFactura', 'actualizado'].forEach(k => { if (k in o) o[k] = aISO(o[k]); });
+  ['valorFactura', 'total', 'cantidad', 'valorUnit', 'valorGlobal'].forEach(k => { if (k in o) o[k] = aNum(o[k]); });
+  if ('items' in o) {
+    const l = (Array.isArray(o.items) ? o.items : []).filter(it => it && typeof it === 'object')
+      .map(it => ({ tipo: txt(it.tipo), desc: txt(it.desc), cantidad: aNum(it.cantidad), valorUnit: aNum(it.valorUnit), valorTotal: aNum(it.valorTotal) }));
+    if (l.length) o.items = l; else delete o.items;
+  }
+  if (o.despacho && typeof o.despacho === 'object') {
+    const dp = o.despacho;
+    o.despacho = {
+      armado: dp.armado === 'CEDI' || dp.armado === 'Sede' ? dp.armado : '', armadoSede: txt(dp.armadoSede),
+      factura: FACTURAS.includes(dp.factura) ? dp.factura : normFactura(dp.factura), pago: PAGOS.includes(dp.pago) ? dp.pago : normPago(dp.pago),
+      abono: aNum(dp.abono), notas: txt(dp.notas),
+      entregas: (Array.isArray(dp.entregas) ? dp.entregas : []).filter(e => e && typeof e === 'object').map(e => ({
+        id: txt(e.id) || uid(), cantidad: aNum(e.cantidad), fecha: aISO(e.fecha) || '', hora: txt(e.hora), ciudad: txt(e.ciudad), direccion: txt(e.direccion),
+        barrio: txt(e.barrio), recibe: txt(e.recibe), telRecibe: txt(e.telRecibe), entregada: sinoTxt(e.entregada) })),
+    };
+  } else delete o.despacho;
+  return o;
+}
+const sanearSeg = sg => ({ ...sg, fecha: aISO(sg.fecha), proximo: aISO(sg.proximo), medio: txt(sg.medio), comentario: txt(sg.comentario), por: txt(sg.por) });
+
 // Convierte los registros de la carpeta en las listas que usan las pestañas
 function armarDatos(registros, listas) {
   const vivos = [...registros.values()].filter(r => r && r.cot && !r.eliminado);
   return {
-    cots: vivos.map(r => normalizarCot({ ...r.cot, id: r.id, estado: normEstado(r.cot.estado), _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
-    segs: vivos.flatMap(r => (r.segs || []).map(sg => ({ ...sg, idCot: r.id, _k: sg._k || uid() }))),
-    eliminadas: [...registros.values()].filter(r => r && r.cot && r.eliminado).map(r => ({ ...r.cot, id: r.id, _copias: r._copias })),
+    cots: vivos.map(r => normalizarCot({ ...sanearCot(r.cot), id: String(r.id), estado: normEstado(r.cot.estado), _ts: '_tsArchivo' in r ? r._tsArchivo : r.ts, _por: r.por, _copias: r._copias })),
+    segs: vivos.flatMap(r => (Array.isArray(r.segs) ? r.segs : []).filter(sg => sg && typeof sg === 'object').map(sg => ({ ...sanearSeg(sg), idCot: r.id, _k: sg._k || uid() }))),
+    eliminadas: [...registros.values()].filter(r => r && r.cot && r.eliminado).map(r => ({ ...sanearCot(r.cot), id: String(r.id), _copias: r._copias })),
     listas,
   };
 }
