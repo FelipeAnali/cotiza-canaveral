@@ -86,9 +86,9 @@ const hoy = new Date().toISOString().slice(0, 10);
 
   // 5) Ajustes: agregar una sede
   await page.getByRole('button', { name: 'Ajustes' }).click();
-  R.ajustes_sedes = await page.locator('.sedes-fila:not(.cab)').count();
+  R.ajustes_sedes = await page.locator('.sedes-fila:not(.cab):not(.reps)').count();
   await page.getByRole('button', { name: 'Agregar sede' }).click();
-  const nueva = page.locator('.sedes-fila').last();
+  const nueva = page.locator('.sedes-fila:not(.reps)').last();
   await nueva.locator('input').nth(0).fill('999'); await nueva.locator('input').nth(1).fill('sc sede de prueba'); await nueva.locator('input').nth(2).fill('20000000');
   await page.getByRole('button', { name: 'Guardar ajustes' }).click();
   R.ajustes = await toast();

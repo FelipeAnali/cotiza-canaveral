@@ -17,4 +17,5 @@ node pruebas/parte2.js     # perfiles (Cotizaciones / Maestro con clave), despac
 node pruebas/combo.js      # listas desplegables de sede, código y asesora
 node pruebas/datos-raros.js # datos con formato raro: ninguna pantalla debe caerse
 node pruebas/ruta.js       # ruta del día: orden por hora, Excel, WhatsApp, mensaje del correo
+node pruebas/entregas.js   # personas que entregan, mapa, entregada / no entregada de un clic, todas de una vez, deshacer
 ```

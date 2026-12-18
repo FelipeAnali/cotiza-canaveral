@@ -541,6 +541,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .ruta-item.fuera{opacity:.45;background:#fff}
   .ruta-item input{width:18px;height:18px;accent-color:var(--forest)}
   .ruta-hora{min-width:78px;font-variant-numeric:tabular-nums}
+  .ruta-item.hecha{background:#f1faea;border-color:#cfe5c5;cursor:default;color:var(--forest)}
+  .ruta-item.nohecha{background:#fdf1ee;border-color:#f1cdc4;cursor:default;color:var(--rojo)}
+  .ruta-item.hecha b,.ruta-item.nohecha b{color:var(--ink,#1d1d1f)}
+  .ruta-no{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px 10px 42px;margin-top:-2px;border:1px solid var(--sep);border-top:0;border-radius:0 0 10px 10px;background:#fff}
+  .ruta-confirmar{margin-top:14px;padding-top:12px;border-top:1px solid var(--sep);font-size:14px}
+  .entrega-real{margin-top:10px;padding-top:10px;border-top:1px dashed #cfe5c5}
+  .entrega-real.no{border-top-color:#f1cdc4}
+  .sedes-fila.reps{grid-template-columns:1.2fr 1.4fr 1fr 36px}
   .dato-fijo{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px;font-size:15px;font-weight:600;color:var(--texto)}
   .entrega{border:1px solid var(--sep);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fafcf9}
   .entrega.lista-ok{background:#f1faea;border-color:#cfe5c5}
@@ -733,8 +741,17 @@ const COLS_DESP = [
   { k: 'barrio',    h: 'Barrio',                 w: 16 },
   { k: 'recibe',    h: 'Persona que recibe',     w: 22 },
   { k: 'telRecibe', h: 'Teléfono de quien recibe', w: 16 },
-  { k: 'entregada', h: '¿Entregada?',            w: 11 },
+  { k: 'entregada', h: '¿Entregada?',            w: 13 },
+  { k: 'recibio',   h: 'Recibió',                w: 20 },
+  { k: 'fechaReal', h: 'Fecha entregada',        w: 14, t: 'fecha' },
+  { k: 'horaReal',  h: 'Hora entregada',         w: 10 },
+  { k: 'novedad',   h: 'Novedad (no se entregó)', w: 26 },
+  { k: 'repartidor', h: 'Entregó',               w: 18 },
 ];
+// Resultado de una entrega para el Excel
+const resultadoEntrega = e => ({ entregada: e.entregada ? 'Sí' : e.noEntregada ? 'No se entregó' : 'No', recibio: e.recibio, fechaReal: e.fechaReal, horaReal: e.horaReal, novedad: e.noEntregada ? e.novedad : '', repartidor: e.repartidor });
+// Enlace de Google Maps con la dirección de la entrega
+const mapaDe = e => (e && e.direccion ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([e.direccion, e.barrio, e.ciudad, 'Colombia'].filter(Boolean).join(', ')) : '');
 
 const COLS_SEG = [
   { k: 'idCot',      h: 'ID cotización',    w: 14 },
@@ -1201,6 +1218,7 @@ function hojaDesdeObjetos(lista, cols) {
     if (!cel) return;
     if (c.t === 'fecha') cel.z = 'dd/mm/yyyy';
     else if (c.plata) cel.z = FMT_PLATA;
+    else if (c.link) { cel.l = { Target: String(cel.v) }; cel.v = c.link; cel.t = 's'; }
   }));
   ws['!cols'] = cols.map(c => ({ wch: c.w || 14 }));
   ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(lista.length, 1), c: cols.length - 1 } }) };
@@ -1231,7 +1249,7 @@ function escribirLibro({ cots, segs, listas, instr }) {
       armado: armadoTexto(dp, sedes), factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura };
     if (!dp.entregas.length) return [{ ...comun, entrega: 'Sin programar' }];
     return dp.entregas.map((e, i) => ({ ...comun, entrega: `${i + 1} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad,
-      direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, entregada: e.entregada ? 'Sí' : 'No' }));
+      direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, ...resultadoEntrega(e) }));
   });
   XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(desp, COLS_DESP), HOJA_DESP);
 
@@ -1329,7 +1347,7 @@ const EN_MARCO = (() => { try { return window.self !== window.top; } catch { ret
 const SOPORTA_CARPETA = typeof window.showDirectoryPicker === 'function' && !EN_MARCO;
 const SEGUNDOS_REVISION = 20;
 // Versión de la página. Se anota en listas.json: si una copia más vieja abre la carpeta, avisa.
-const VERSION_APP = 3;
+const VERSION_APP = 4;
 const RESPALDOS_MAX = 30;
 // Nombre de archivo de una cotización. El grupo 2 captura el sufijo que OneDrive
 // agrega a las copias en conflicto (ej. "COT-AN-0001-PC-ANA.json").
@@ -1459,6 +1477,9 @@ async function leerListas(raiz) {
   listas.ClaveMaestro = l && typeof l.ClaveMaestro === 'string' ? l.ClaveMaestro : '';
   listas.VersionApp = (l && Number(l.VersionApp)) || 0;
   listas.Asesoras = [...new Set((listas.Asesoras || []).map(txt).filter(Boolean))];
+  // Personas que entregan: { nombre, correo, tel }
+  listas.Repartidores = (l && Array.isArray(l.Repartidores) ? l.Repartidores : []).filter(x => x && typeof x === 'object')
+    .map(x => ({ nombre: txt(x.nombre).trim(), correo: txt(x.correo).trim(), tel: txt(x.tel).trim() })).filter(x => x.nombre);
   ['Motivos', 'Medios'].forEach(k => { listas[k] = (listas[k] || []).map(txt).filter(Boolean); if (!listas[k].length) listas[k] = LISTAS_DEF[k]; });
   listas.Presupuestos = Object.fromEntries(Object.entries(listas.Presupuestos || {}).map(([k, v]) => [k, aNum(v)]).filter(([, v]) => v > 0));
   return listas;
@@ -1563,6 +1584,7 @@ const ICONOS = {
   buscar: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
   cerrar: <path d="M18 6 6 18M6 6l12 12" />,
   alerta: <><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></>,
+  mapa: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
   calendario: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
   plata: <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
   hoja: <><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z" /><path d="M2 21c0-3 1.9-5.4 5.1-6" /></>,
@@ -1677,13 +1699,22 @@ function TagRepetida({ c, repetidas }) {
   return <span className="repetida" title="Otra cotización tiene el mismo teléfono, correo o nombre completo. Revise que no se esté cotizando dos veces."><Icono n="copia" s={12} />{n + 1} cotizaciones del mismo cliente</span>;
 }
 
-// Botones de contacto rápido (WhatsApp y llamada)
-function Contactar({ tel }) {
+// Mensaje de WhatsApp para hacer seguimiento a una cotización abierta
+function mensajeSeguimiento(c) {
+  const nombre = String(c.contacto || '').trim().split(/\s+/)[0] || '';
+  const prods = itemsDe(c).map(it => it.desc).filter(Boolean).join(', ');
+  const total = totalDe(c);
+  return `Hola${nombre ? ' ' + nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase() : ''}, le saluda ${c.asesora || 'su asesor(a)'} de Supertiendas Cañaveral. `
+    + `¿Pudo revisar la cotización ${c.id}${prods ? ' (' + (prods.length > 60 ? prods.slice(0, 57) + '…' : prods) + ')' : ''}${total ? ' por ' + plata(total) : ''}? Quedamos atentos a sus comentarios.`;
+}
+
+// Botones de contacto rápido (WhatsApp y llamada). msg: texto ya escrito para el WhatsApp
+function Contactar({ tel, msg }) {
   const wa = telWhatsApp(tel);
   if (!wa) return null;
   return (
     <span className="fila" onClick={e => e.stopPropagation()}>
-      <a className="btn peq" href={`https://wa.me/${wa}`} target="_blank" rel="noopener"><Icono n="chat" s={14} />WhatsApp</a>
+      <a className="btn peq" href={`https://wa.me/${wa}${msg ? '?text=' + encodeURIComponent(msg) : ''}`} target="_blank" rel="noopener" title={msg ? 'Abre WhatsApp con un mensaje de seguimiento ya escrito' : undefined}><Icono n="chat" s={14} />WhatsApp</a>
       <a className="btn peq" href={`tel:${String(tel).replace(/\D/g, '')}`}><Icono n="tel" s={14} />Llamar</a>
     </span>
   );
@@ -1755,7 +1786,7 @@ function Inicio({ cots, abrir, accionRapida, frio, repetidas }) {
               {/* Después de llamar, un clic deja anotado qué pasó */}
               <Rapidas onAccion={k => accionRapida(c.id, k)} />
               <Badge estado={c.estado} />
-              <Contactar tel={c.telefono} />
+              <Contactar tel={c.telefono} msg={mensajeSeguimiento(c)} />
               <button className="btn peq" onClick={() => abrir(c.id)}>Ver</button>
             </div>
           ))}
@@ -1901,6 +1932,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
       recibe: ult ? ult.recibe : (prev.contacto || ''), telRecibe: ult ? ult.telRecibe : (prev.telefono || ''), entregada: false };
     return { ...prev, despacho: { ...prev.despacho, entregas: [...ents, nueva] } };
   });
+  const setEntV = (i, obj) => setD(prev => ({ ...prev, despacho: { ...prev.despacho, entregas: prev.despacho.entregas.map((e, j) => (j === i ? { ...e, ...obj } : e)) } }));
   const quitarEntrega = i => setD(prev => ({ ...prev, despacho: { ...prev.despacho, entregas: prev.despacho.entregas.filter((_, j) => j !== i) } }));
   const unidades = cantidadDe(d), programadas = dp.entregas.reduce((s, e) => s + (e.cantidad || 0), 0);
   const opcionesSedeArmado = listas.Sedes;
@@ -2030,7 +2062,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
           <span className="muted">{d.id}</span>
           {!esNueva && <Badge estado={d.estado} />}
           <span style={{ flex: 1 }} />
-          <Contactar tel={d.telefono} />
+          <Contactar tel={d.telefono} msg={esAbierta(d) && !esNueva ? mensajeSeguimiento(d) : ''} />
           <button className="btn icono" onClick={onCerrar} title="Cerrar"><Icono n="cerrar" s={16} /></button>
         </div>
 
@@ -2275,17 +2307,21 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
                   <div key={e.id || i} className={'entrega' + (e.entregada ? ' lista-ok' : '')}>
                     <div className="entrega-cab">
                       Entrega {i + 1}
-                      <label className="check"><input type="checkbox" checked={!!e.entregada} onChange={ev => setEnt(i, 'entregada', ev.target.checked)} />Entregada</label>
+                      <label className="check"><input type="checkbox" checked={!!e.entregada} onChange={ev => setEntV(i, ev.target.checked
+                        ? { entregada: true, noEntregada: false, novedad: '', recibio: e.recibio || e.recibe || d.contacto || '', fechaReal: hoyISO(), horaReal: horaAhora() }
+                        : { entregada: false, recibio: '', fechaReal: '', horaReal: '' })} />Entregada</label>
+                      {!e.entregada && <label className="check"><input type="checkbox" checked={!!e.noEntregada} onChange={ev => setEntV(i, ev.target.checked ? { noEntregada: true, fechaReal: hoyISO(), horaReal: horaAhora() } : { noEntregada: false, novedad: '' })} />No se entregó</label>}
                       <span style={{ flex: 1 }} />
                       {telWhatsApp(e.telRecibe || d.telefono) && e.fecha && !e.entregada && (
                         <a className="btn peq" target="_blank" rel="noopener" title="Mensaje para quien recibe, con la fecha y la dirección"
                           href={`https://wa.me/${telWhatsApp(e.telRecibe || d.telefono)}?text=${encodeURIComponent(`Hola ${(e.recibe || d.contacto || '').split(' ')[0]}, le escribimos de Supertiendas Cañaveral. Su pedido${e.cantidad ? ` (${e.cantidad} und.)` : ''} se entrega el ${fDia(e.fecha)}${e.hora ? ' a las ' + hora12(e.hora) : ''} en ${[e.direccion, e.barrio, e.ciudad].filter(Boolean).join(', ')}. Gracias.`)}`}>
                           <Icono n="chat" s={14} />Avisar a quien recibe</a>)}
+                      {mapaDe(e) && <a className="btn peq" href={mapaDe(e)} target="_blank" rel="noopener" title="Abrir la dirección en Google Maps"><Icono n="mapa" s={14} />Ver en mapa</a>}
                       {maestro && <button className="btn icono" title="Quitar esta entrega" onClick={() => quitarEntrega(i)}><Icono n="papelera" s={15} /></button>}
                     </div>
                     <div className="form">
                       <label className="campo">Cantidad<input type="number" min="0" value={e.cantidad ?? ''} onChange={ev => setEnt(i, 'cantidad', ev.target.value === '' ? null : Number(ev.target.value))} /></label>
-                      <label className="campo">Fecha de entrega<input type="date" value={e.fecha || ''} onChange={ev => setEnt(i, 'fecha', ev.target.value)} /></label>
+                      <label className="campo">Fecha de entrega<input type="date" value={e.fecha || ''} onChange={ev => setEntV(i, e.noEntregada ? { fecha: ev.target.value, noEntregada: false } : { fecha: ev.target.value })} /></label>
                       <label className="campo">Hora<input type="time" value={e.hora || ''} onChange={ev => setEnt(i, 'hora', ev.target.value)} /></label>
                       <label className="campo">Ciudad<input value={e.ciudad || ''} onChange={ev => setEnt(i, 'ciudad', ev.target.value)} placeholder="Cali" /></label>
                       <label className="campo" style={{ gridColumn: 'span 2' }}>Dirección de entrega<input value={e.direccion || ''} onChange={ev => setEnt(i, 'direccion', ev.target.value)} placeholder="Cra 1 # 23-45" /></label>
@@ -2293,6 +2329,20 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
                       <label className="campo">Persona que recibe<input value={e.recibe || ''} onChange={ev => setEnt(i, 'recibe', ev.target.value)} /></label>
                       <label className="campo">Teléfono de quien recibe<input value={e.telRecibe || ''} onChange={ev => setEnt(i, 'telRecibe', ev.target.value)} inputMode="tel" /></label>
                     </div>
+                    {e.entregada && (
+                      <div className="form entrega-real">
+                        <label className="campo">Quién recibió<input value={e.recibio || ''} onChange={ev => setEnt(i, 'recibio', ev.target.value)} /></label>
+                        <label className="campo">Fecha en que se entregó<input type="date" value={e.fechaReal || ''} onChange={ev => setEnt(i, 'fechaReal', ev.target.value)} /></label>
+                        <label className="campo">Hora en que se entregó<input type="time" value={e.horaReal || ''} onChange={ev => setEnt(i, 'horaReal', ev.target.value)} /></label>
+                        {e.repartidor && <div className="campo"><span>Llevó</span><div className="dato-fijo">{e.repartidor}</div></div>}
+                      </div>
+                    )}
+                    {!e.entregada && e.noEntregada && (
+                      <div className="form entrega-real no">
+                        <label className="campo" style={{ gridColumn: 'span 2' }}>¿Por qué no se entregó?<input value={e.novedad || ''} onChange={ev => setEnt(i, 'novedad', ev.target.value)} placeholder="No había quién recibiera…" /></label>
+                        <div className="muted" style={{ fontSize: 12, alignSelf: 'end' }}>Para reprogramarla, cambie la fecha de entrega.</div>
+                      </div>
+                    )}
                   </div>
                 ))}
                 <label className="campo" style={{ marginTop: 14 }}>Observaciones de despacho
@@ -2408,7 +2458,7 @@ const filaListaCot = (c, sedes) => ({ ...c, sede: sedeTexto(c.sede, sedes), tipo
 const COLS_RUTA = [
   { k: 'orden', h: '#', w: 4 }, { k: 'hora', h: 'Hora', w: 8 }, { k: 'cliente', h: 'Cliente', w: 26 }, { k: 'direccion', h: 'Dirección', w: 30 }, { k: 'barrio', h: 'Barrio', w: 16 },
   { k: 'ciudad', h: 'Ciudad', w: 12 }, { k: 'recibe', h: 'Recibe', w: 20 }, { k: 'telRecibe', h: 'Teléfono', w: 14 }, { k: 'cantidad', h: 'Cantidad', w: 9, t: 'num' },
-  { k: 'productos', h: 'Productos', w: 28 }, { k: 'armado', h: 'Se arma en', w: 18 }, { k: 'cobrar', h: 'Cobrar', w: 14, t: 'num', plata: true }, { k: 'notas', h: 'Observaciones', w: 30 }, { k: 'id', h: 'Cotización', w: 13 },
+  { k: 'productos', h: 'Productos', w: 28 }, { k: 'armado', h: 'Se arma en', w: 18 }, { k: 'cobrar', h: 'Cobrar', w: 14, t: 'num', plata: true }, { k: 'notas', h: 'Observaciones', w: 30 }, { k: 'mapa', h: 'Mapa', w: 13, link: 'Ver en mapa' }, { k: 'id', h: 'Cotización', w: 13 },
 ];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const fDia = iso => (iso ? DIAS[new Date(iso + 'T00:00:00').getDay()] + ' ' + fFecha(iso) : '');
@@ -2420,14 +2470,15 @@ function porCobrar(c, dp, n) {
   if (dp.pago === 'Abono') return Math.max(0, (c.valorFactura || 0) - (dp.abono || 0)) || null;
   return null;
 }
-// Entregas pendientes de un día, ordenadas por hora
+// Entregas de un día, ordenadas por hora. est: 'pend' (por entregar), 'ok' (entregada) o 'no' (no se entregó)
 function entregasDelDia(cots, fecha, sedes) {
   const out = [];
-  cots.filter(c => c.estado === 'Por despachar').forEach(c => {
+  cots.filter(c => c.estado === 'Por despachar' || c.estado === 'Entregada').forEach(c => {
     const dp = despachoDe(c);
     dp.entregas.forEach((e, i) => {
-      if (e.fecha !== fecha || e.entregada) return;
-      out.push({ k: c.id + '-' + i, id: c.id, cliente: c.cliente, hora: e.hora || '', direccion: e.direccion, barrio: e.barrio, ciudad: e.ciudad,
+      if (e.fecha !== fecha) return;
+      const est = e.entregada || c.estado === 'Entregada' ? 'ok' : e.noEntregada ? 'no' : 'pend';
+      out.push({ k: c.id + '-' + i, id: c.id, idx: i, est, recibio: e.recibio, horaReal: e.horaReal, novedad: e.novedad, mapa: mapaDe(e), cliente: c.cliente, hora: e.hora || '', direccion: e.direccion, barrio: e.barrio, ciudad: e.ciudad,
         recibe: e.recibe || c.contacto, telRecibe: e.telRecibe || c.telefono, cantidad: e.cantidad, productos: itemsDe(c).map(it => it.desc).filter(Boolean).join(', '),
         armado: armadoTexto(dp, sedes), cobrar: porCobrar(c, dp, i + 1), notas: dp.notas, parte: dp.entregas.length > 1 ? `entrega ${i + 1} de ${dp.entregas.length}` : '' });
     });
@@ -2435,13 +2486,14 @@ function entregasDelDia(cots, fecha, sedes) {
   return out.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.cliente.localeCompare(b.cliente)).map((x, i) => ({ ...x, orden: i + 1 }));
 }
 // Mensaje de la ruta. negrita = true para WhatsApp (*texto*)
-function mensajeRuta(fecha, lista, negrita) {
+function mensajeRuta(fecha, lista, negrita, quien) {
   const b = t => (negrita ? `*${t}*` : t);
   const und = lista.reduce((s, x) => s + (x.cantidad || 0), 0);
-  const lineas = [b(`Ruta de entregas – ${fDia(fecha)}`), `${lista.length} entrega${lista.length === 1 ? '' : 's'}${und ? ` · ${und} unidades` : ''}`, ''];
+  const lineas = [...(quien ? [`Hola ${quien.split(' ')[0]}, esta es la ruta de entregas:`, ''] : []), b(`Ruta de entregas – ${fDia(fecha)}`), `${lista.length} entrega${lista.length === 1 ? '' : 's'}${und ? ` · ${und} unidades` : ''}`, ''];
   lista.forEach(x => {
     lineas.push(b(`${x.orden}. ${x.hora ? hora12(x.hora) : 'Sin hora'} – ${x.cliente}`) + (x.parte ? ` (${x.parte})` : ''));
     lineas.push(`Dirección: ${[x.direccion, x.barrio && 'barrio ' + x.barrio, x.ciudad].filter(Boolean).join(', ') || 'sin dirección'}`);
+    if (x.mapa) lineas.push(`Mapa: ${x.mapa}`);
     if (x.recibe || x.telRecibe) lineas.push(`Recibe: ${[x.recibe, x.telRecibe].filter(Boolean).join(' – ')}`);
     if (x.cantidad || x.productos) lineas.push(`Lleva: ${[x.cantidad ? x.cantidad + ' und.' : '', x.productos].filter(Boolean).join(' · ')}`);
     if (x.armado) lineas.push(`Se arma en: ${x.armado}`);
@@ -2452,24 +2504,52 @@ function mensajeRuta(fecha, lista, negrita) {
   return lineas.join('\n').trim();
 }
 
-function RutaDelDia({ cots, listas }) {
+const MOTIVOS_NO_ENTREGA = ['No había quién recibiera', 'Dirección errada', 'El cliente pidió otro día', 'No alcanzó el tiempo'];
+const horaAhora = () => new Date().toTimeString().slice(0, 5);
+
+function RutaDelDia({ cots, listas, onMarcar }) {
   const hoy = hoyISO();
   // Por defecto: hoy si hay entregas; si no, el próximo día que tenga
   const fechas = useMemo(() => [...new Set(cots.filter(c => c.estado === 'Por despachar').flatMap(c => despachoDe(c).entregas.filter(e => !e.entregada && e.fecha).map(e => e.fecha)))].sort(), [cots]);
   const [fecha, setFecha] = useState(() => (fechas.includes(hoy) ? hoy : fechas.find(f => f > hoy) || hoy));
-  const lista = useMemo(() => entregasDelDia(cots, fecha, listas.Sedes), [cots, fecha, listas.Sedes]);
-  const [quitadas, setQuitadas] = useState(new Set());   // entregas que no van en este envío
+  const todas = useMemo(() => entregasDelDia(cots, fecha, listas.Sedes), [cots, fecha, listas.Sedes]);
+  const lista = todas.filter(x => x.est === 'pend');          // las que faltan: van en el mensaje y el Excel
+  const resueltas = todas.filter(x => x.est !== 'pend');      // entregadas o no entregadas ese día
+  const [quitadas, setQuitadas] = useState(new Set());        // entregas que no van en este envío
   useEffect(() => setQuitadas(new Set()), [fecha]);
   const elegidas = lista.filter(x => !quitadas.has(x.k)).map((x, i) => ({ ...x, orden: i + 1 }));
-  const [para, setPara] = useState(() => recordar.get('correoRuta'));
+  // Persona que entrega (lista de Ajustes): de ahí salen su correo y su WhatsApp
+  const reps = listas.Repartidores || [];
+  const [rep, setRep] = useState(() => recordar.get('repartidor'));
+  const repSel = reps.find(x => x.nombre === rep) || null;
+  const [para, setPara] = useState(() => (repSel && repSel.correo) || recordar.get('correoRuta'));
+  const escogerRep = nombre => {
+    setRep(nombre); recordar.set('repartidor', nombre);
+    const x = reps.find(y => y.nombre === nombre);
+    if (x && x.correo) setPara(x.correo);
+  };
   const [copiado, setCopiado] = useState(false);
   const [app, setApp] = useState(() => recordar.get('correoApp') || 'outlook');
   const [avisoCorreo, setAvisoCorreo] = useState('');
-  const texto = mensajeRuta(fecha, elegidas, false);
-  const nombreArchivo = `RUTA_ENTREGAS_${fecha}.xlsx`;
+  const [noK, setNoK] = useState(null);       // entrega a la que se le está escribiendo por qué no se entregó
+  const [motivo, setMotivo] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const texto = mensajeRuta(fecha, elegidas, false, repSel && repSel.nombre);
+  const nombreArchivo = `RUTA_ENTREGAS_${fecha}${repSel ? '_' + repSel.nombre.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^0-9A-Za-z]+/g, '_') : ''}.xlsx`;
 
+  const marcar = async (items, res, extra = {}) => {
+    setOcupado(true);
+    await onMarcar(items.map(x => ({ id: x.id, idx: x.idx })), res, { repartidor: repSel ? repSel.nombre : '', ...extra });
+    setOcupado(false); setNoK(null); setMotivo('');
+  };
+  const marcarTodas = () => {
+    if (window.confirm(`¿Marcar ${elegidas.length === 1 ? 'la entrega seleccionada' : 'las ' + elegidas.length + ' entregas seleccionadas'} como entregada${elegidas.length === 1 ? '' : 's'}?`)) marcar(elegidas, 'ok');
+  };
   const excel = () => descargarTabla(elegidas, COLS_RUTA, 'Ruta', nombreArchivo);
-  const whatsapp = () => window.open('https://wa.me/?text=' + encodeURIComponent(mensajeRuta(fecha, elegidas, true)), '_blank', 'noopener');
+  const whatsapp = () => {
+    const tel = repSel ? telWhatsApp(repSel.tel) : null;
+    window.open(`https://wa.me/${tel || ''}?text=` + encodeURIComponent(mensajeRuta(fecha, elegidas, true, repSel && repSel.nombre)), '_blank', 'noopener');
+  };
   const correo = () => {
     recordar.set('correoRuta', para);
     recordar.set('correoApp', app);
@@ -2496,6 +2576,7 @@ function RutaDelDia({ cots, listas }) {
   };
   const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch {} };
   const hayAlgo = elegidas.length > 0;
+  const parar = ev => { ev.preventDefault(); ev.stopPropagation(); };
 
   return (
     <div className="card ruta">
@@ -2504,35 +2585,52 @@ function RutaDelDia({ cots, listas }) {
         <input type="date" className="inp" value={fecha} onChange={e => setFecha(e.target.value || hoy)} />
         <button className="btn peq" onClick={() => setFecha(hoy)}>Hoy</button>
         <button className="btn peq" onClick={() => setFecha(sumarDias(hoy, 1))}>Mañana</button>
-        <span className="muted" style={{ fontSize: 13 }}>{fDia(fecha)} · {elegidas.length} entrega{elegidas.length === 1 ? '' : 's'} por hora</span>
+        <span className="muted" style={{ fontSize: 13 }}>{fDia(fecha)} · {lista.length} por entregar{resueltas.length ? ` · ${resueltas.length} ya resuelta${resueltas.length === 1 ? '' : 's'}` : ''}</span>
         <span style={{ flex: 1 }} />
         {fechas.filter(f => f !== fecha && f >= hoy).slice(0, 4).map(f => <button key={f} className="btn peq" onClick={() => setFecha(f)}>{fFecha(f).slice(0, 5)}</button>)}
       </div>
-      {lista.length === 0
-        ? <div className="muted" style={{ fontSize: 14, padding: '8px 0' }}>No hay entregas pendientes para este día. Las entregas se programan en la ficha de cada cotización (paso 6, Despacho).</div>
-        : <>
+      {todas.length === 0 && <div className="muted" style={{ fontSize: 14, padding: '8px 0' }}>No hay entregas para este día. Las entregas se programan en la ficha de cada cotización (paso 6, Despacho).</div>}
+      {lista.length > 0 && <>
           <div className="ruta-lista">
             {lista.map(x => {
               const fuera = quitadas.has(x.k);
               return (
-                <label key={x.k} className={'ruta-item' + (fuera ? ' fuera' : '')}>
+                <React.Fragment key={x.k}>
+                <label className={'ruta-item' + (fuera ? ' fuera' : '')}>
                   <input type="checkbox" checked={!fuera} onChange={() => setQuitadas(q => { const n = new Set(q); n.has(x.k) ? n.delete(x.k) : n.add(x.k); return n; })} />
                   <b className="ruta-hora">{x.hora ? hora12(x.hora) : 'Sin hora'}</b>
                   <span style={{ flex: 1, minWidth: 0 }}><b>{x.cliente}</b>{x.parte && <span className="muted"> · {x.parte}</span>}
                     <span className="muted" style={{ display: 'block', fontSize: 12 }}>{[x.direccion, x.barrio, x.ciudad].filter(Boolean).join(', ') || 'Sin dirección'} · {x.cantidad ?? '?'} und.{x.recibe ? ' · recibe ' + x.recibe : ''}</span></span>
                   {x.cobrar ? <span className="pago pend">Cobrar {plata(x.cobrar)}</span> : null}
                   {!x.direccion && <span className="pago no">Falta dirección</span>}
+                  {x.mapa && <a className="btn peq" href={x.mapa} target="_blank" rel="noopener" onClick={ev => ev.stopPropagation()} title="Abrir la dirección en Google Maps"><Icono n="mapa" s={14} />Mapa</a>}
+                  <button className="btn peq lima" disabled={ocupado} onClick={ev => { parar(ev); marcar([x], 'ok'); }} title="Se entregó: queda anotado con la hora de ahora"><Icono n="ok" s={14} />Entregada</button>
+                  <button className="btn peq" disabled={ocupado} onClick={ev => { parar(ev); setNoK(noK === x.k ? null : x.k); setMotivo(''); }}><Icono n="no" s={14} />No se entregó</button>
                 </label>
+                {noK === x.k && (
+                  <div className="ruta-no">
+                    <span className="muted">¿Por qué no se entregó?</span>
+                    {MOTIVOS_NO_ENTREGA.map(m => <button key={m} className="btn peq" disabled={ocupado} onClick={() => marcar([x], 'no', { novedad: m })}>{m}</button>)}
+                    <input className="inp" style={{ width: 200 }} placeholder="Otro motivo" value={motivo} onChange={e => setMotivo(e.target.value)} onKeyDown={e => e.key === 'Enter' && motivo.trim() && marcar([x], 'no', { novedad: motivo.trim() })} />
+                    <button className="btn peq pri" disabled={ocupado || !motivo.trim()} onClick={() => marcar([x], 'no', { novedad: motivo.trim() })}>Guardar</button>
+                    <button className="btn peq" onClick={() => setNoK(null)}>Cancelar</button>
+                  </div>
+                )}
+                </React.Fragment>
               );
             })}
           </div>
           <div className="fila" style={{ marginTop: 12 }}>
+            <select className="inp" style={{ width: 'auto' }} value={repSel ? repSel.nombre : ''} onChange={e => escogerRep(e.target.value)} title="Quién lleva esta ruta">
+              <option value="">{reps.length ? 'Quién entrega…' : 'Quién entrega (agréguelos en Ajustes)'}</option>
+              {reps.map(x => <option key={x.nombre} value={x.nombre}>{x.nombre}</option>)}
+            </select>
             <button className="btn lima" onClick={excel} disabled={!hayAlgo}><Icono n="bajar" s={16} />Excel de la ruta</button>
-            <button className="btn" onClick={whatsapp} disabled={!hayAlgo}><Icono n="chat" s={16} />Enviar por WhatsApp</button>
+            <button className="btn" onClick={whatsapp} disabled={!hayAlgo}><Icono n="chat" s={16} />{repSel && telWhatsApp(repSel.tel) ? 'WhatsApp a ' + repSel.nombre.split(' ')[0] : 'Enviar por WhatsApp'}</button>
             <input className="inp" style={{ width: 230 }} placeholder="Correo de quien entrega" value={para} onChange={e => setPara(e.target.value)} />
             <select className="inp" style={{ width: 'auto' }} value={app} onChange={e => { setApp(e.target.value); recordar.set('correoApp', e.target.value); }} title="Dónde abrir el correo">
               <option value="outlook">Outlook (correo de la empresa)</option>
-              <option value="outlook2">Outlook empresa (otra forma, si la primera no abre)</option>
+              <option value="outlook2">Outlook empresa (otra forma)</option>
               <option value="gmail">Gmail</option>
               <option value="hotmail">Hotmail / Outlook personal</option>
               <option value="pc">Programa de correo del PC</option>
@@ -2541,8 +2639,29 @@ function RutaDelDia({ cots, listas }) {
             <button className="btn" onClick={copiar} disabled={!hayAlgo}><Icono n="copia" s={16} />{copiado ? 'Copiado ✓' : 'Copiar mensaje'}</button>
           </div>
           {avisoCorreo && <div className="aviso" style={{ marginTop: 10, fontSize: 13 }}>{avisoCorreo}</div>}
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>"Crear correo" descarga el Excel y abre el correo ya escrito en una pestaña nueva (Outlook o Gmail, el que escoja): solo arrastre el Excel descargado al correo y envíe. WhatsApp abre el mensaje listo para escoger a quién mandarlo.</div>
-        </>}
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>"Crear correo" descarga el Excel y abre el correo ya escrito en una pestaña nueva (Outlook o Gmail, el que escoja): solo arrastre el Excel descargado al correo y envíe. El mensaje y el Excel llevan el enlace de Google Maps de cada dirección.</div>
+          <div className="fila ruta-confirmar">
+            <span><b>Al terminar la ruta:</b> <span className="muted">marque cada una con "Entregada" o "No se entregó", o todas de una vez.</span></span>
+            <span style={{ flex: 1 }} />
+            <button className="btn pri" disabled={!hayAlgo || ocupado} onClick={marcarTodas}><Icono n="ok" s={16} />{ocupado ? 'Guardando…' : !elegidas.length ? 'Marque las entregas que se hicieron' : `Marcar ${elegidas.length === lista.length ? (lista.length === 1 ? 'la entrega' : 'todas') : elegidas.length === 1 ? 'la seleccionada' : 'las ' + elegidas.length + ' seleccionadas'} como entregada${elegidas.length === 1 ? '' : 's'}`}</button>
+          </div>
+      </>}
+      {resueltas.length > 0 && (
+        <div className="ruta-lista" style={{ marginTop: 12 }}>
+          <div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Ya resueltas este día</div>
+          {resueltas.map(x => (
+            <div key={x.k} className={'ruta-item ' + (x.est === 'ok' ? 'hecha' : 'nohecha')}>
+              <Icono n={x.est === 'ok' ? 'ok' : 'no'} s={16} />
+              <b className="ruta-hora">{x.hora ? hora12(x.hora) : 'Sin hora'}</b>
+              <span style={{ flex: 1, minWidth: 0 }}><b>{x.cliente}</b>{x.parte && <span className="muted"> · {x.parte}</span>}
+                <span className="muted" style={{ display: 'block', fontSize: 12 }}>{x.est === 'ok'
+                  ? 'Entregada' + (x.horaReal ? ' a las ' + hora12(x.horaReal) : '') + (x.recibio ? ' · recibió ' + x.recibio : '')
+                  : 'No se entregó: ' + (x.novedad || 'sin motivo') + '. Cambie la fecha en la ficha para reprogramarla.'}</span></span>
+              <button className="btn peq" disabled={ocupado} onClick={() => marcar([x], 'pend')} title="Volver a dejarla por entregar">Deshacer</button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -2552,7 +2671,7 @@ function RutaDelDia({ cots, listas }) {
    Una fila por entrega, ordenadas por fecha. Las que no tienen entregas
    programadas salen primero.
    ===================================================================== */
-function Despachos({ cots, listas, abrir }) {
+function Despachos({ cots, listas, abrir, onMarcar }) {
   const [fEstado, setFEstado] = useState('Por despachar');
   const [fPago, setFPago] = useState('');
   const hoy = hoyISO();
@@ -2586,7 +2705,7 @@ function Despachos({ cots, listas, abrir }) {
         <Kpi ico="pausa" lbl="Sin programar" val={sinProgramar} sub="Ganadas sin fecha de entrega" />
         <Kpi ico="plata" lbl="Pago sin confirmar" val={sinPago.length} color={sinPago.length ? 'var(--ambar)' : undefined} sub={plata(sinPago.reduce((s, c) => s + saldo(c), 0)) + ' por cobrar'} />
       </div>
-      <RutaDelDia cots={cots} listas={listas} />
+      <RutaDelDia cots={cots} listas={listas} onMarcar={onMarcar} />
       <div className="card">
         <div className="fila" style={{ marginBottom: 12 }}>
           <div className="seg" style={{ width: 360 }}>
@@ -2604,7 +2723,7 @@ function Despachos({ cots, listas, abrir }) {
             const s = buscarSede(c.sede, listas.Sedes);
             return { idCot: c.id, estado: c.estado, cliente: c.cliente, documento: c.documento, telefono: c.telefono, co: s ? s.codigo : '', sede: s ? s.nombre : c.sede, armado: armadoTexto(dp, listas.Sedes),
               factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura,
-              ...(e ? { entrega: `${n} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad, direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, entregada: e.entregada ? 'Sí' : 'No' } : { entrega: 'Sin programar' }) };
+              ...(e ? { entrega: `${n} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad, direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, ...resultadoEntrega(e) } : { entrega: 'Sin programar' }) };
           }), COLS_DESP, 'Despachos', `DESPACHOS_${hoyISO()}.xlsx`)}><Icono n="bajar" s={14} />Excel de esta lista</button>
         </div>
         <div className="tabla-wrap">
@@ -2620,7 +2739,8 @@ function Despachos({ cots, listas, abrir }) {
                   <tr key={k} className="clic" onClick={() => abrir(c.id)}>
                     <td>{!e ? <span className="pago pend">Sin programar</span>
                       : <><b className={tarde ? 'tarde' : e.fecha === hoy && !e.entregada ? 'hoy' : ''}>{e.fecha ? fFecha(e.fecha) : 'Sin fecha'}</b>{e.hora && <span className="muted"> {e.hora}</span>}
-                        <div className="muted" style={{ fontSize: 12 }}>{dp.entregas.length > 1 ? `Entrega ${n} de ${dp.entregas.length}` : ''}{e.entregada ? (dp.entregas.length > 1 ? ' · ' : '') + 'Entregada ✓' : ''}</div></>}</td>
+                        <div className="muted" style={{ fontSize: 12 }}>{dp.entregas.length > 1 ? `Entrega ${n} de ${dp.entregas.length}` : ''}{e.entregada ? (dp.entregas.length > 1 ? ' · ' : '') + 'Entregada ✓' + (e.recibio ? ' · recibió ' + e.recibio : '') : ''}</div>
+                        {e.noEntregada && <span className="pago no" title={e.novedad}>No se entregó</span>}</>}</td>
                     <td><b>{c.cliente}</b><div className="muted" style={{ fontSize: 12 }}>{c.id}{c.contacto ? ' · ' + c.contacto : ''}{c.telefono ? ' · ' + c.telefono : ''}</div></td>
                     <td>{sedeTexto(c.sede, listas.Sedes) || <span className="muted">—</span>}{dp.armado && <div className="muted" style={{ fontSize: 12 }}>Arma: {armadoTexto(dp, listas.Sedes)}</div>}</td>
                     <td className="num">{e ? e.cantidad ?? '—' : cantidadDe(c) ?? '—'}</td>
@@ -2716,6 +2836,8 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
   const aTexto = arr => (arr || []).join('\n');
   const [txt, setTxt] = useState(() => ({ Motivos: aTexto(listas.Motivos), Medios: aTexto(listas.Medios) }));
   const [clave, setClave] = useState({ nueva: '', otra: '' });
+  const [reps, setReps] = useState(() => (listas.Repartidores || []).map(x => ({ ...x, _k: uid() })));
+  const setRep = (k, campo, v) => setReps(l => l.map(x => (x._k === k ? { ...x, [campo]: v } : x)));
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const lineas = t => [...new Set(t.split('\n').map(x => x.trim()).filter(Boolean))];
@@ -2728,7 +2850,12 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
     const codRep = repetido(limpias.map(s => s.codigo)), nomRep = repetido(limpias.map(s => norm(s.nombre)));
     if (codRep) return setError(`El código ${codRep} está repetido.`);
     if (nomRep) return setError(`La sede "${nomRep.toUpperCase()}" está repetida.`);
-    const nuevas = { ...listas, Sedes: limpias.map(({ codigo, nombre }) => ({ codigo, nombre })), Motivos: lineas(txt.Motivos), Medios: lineas(txt.Medios) };
+    const repsLimpios = reps.map(x => ({ nombre: String(x.nombre || '').trim(), correo: String(x.correo || '').trim(), tel: String(x.tel || '').trim() })).filter(x => x.nombre || x.correo || x.tel);
+    if (repsLimpios.some(x => !x.nombre)) return setError('Hay una persona que entrega sin nombre.');
+    const repRep = repsLimpios.map(x => norm(x.nombre)).find((x, i, a) => a.indexOf(x) !== i);
+    if (repRep) return setError(`La persona que entrega "${repRep}" está repetida.`);
+    if (repsLimpios.some(x => x.correo && !/^\S+@\S+\.\S+$/.test(x.correo))) return setError('Revise el correo de las personas que entregan: ' + repsLimpios.find(x => x.correo && !/^\S+@\S+\.\S+$/.test(x.correo)).correo);
+    const nuevas = { ...listas, Sedes: limpias.map(({ codigo, nombre }) => ({ codigo, nombre })), Motivos: lineas(txt.Motivos), Medios: lineas(txt.Medios), Repartidores: repsLimpios };
     if (!nuevas.Motivos.length || !nuevas.Medios.length) return setError('Motivos y medios no pueden quedar vacíos.');
     nuevas.Presupuestos = Object.fromEntries(limpias.filter(s => Number(s.ppto) > 0).map(s => [sedeClave(s), Number(s.ppto)]));
     if (clave.nueva || clave.otra) {
@@ -2768,6 +2895,26 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
                   <button className="btn icono" title="Quitar sede" onClick={() => setSedes(l => l.filter(x => x._k !== s._k))}><Icono n="papelera" s={15} /></button>
                 </div>
               ))}
+            </div>
+          </section>
+          <section>
+            <div className="fila" style={{ marginBottom: 8 }}>
+              <h3 style={{ margin: 0 }}>Personas que entregan ({reps.length})</h3>
+              <span style={{ flex: 1 }} />
+              <button className="btn peq" onClick={() => setReps(l => [...l, { nombre: '', correo: '', tel: '', _k: uid() }])}><Icono n="mas" s={14} />Agregar persona</button>
+            </div>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>En Despachos → Ruta del día se escoge quién lleva la ruta, y el correo y el WhatsApp le llegan directo.</div>
+            <div className="sedes-tabla">
+              <div className="sedes-fila reps cab"><span>Nombre</span><span>Correo</span><span>WhatsApp</span><span /></div>
+              {reps.map(x => (
+                <div className="sedes-fila reps" key={x._k}>
+                  <input className="inp" value={x.nombre} onChange={e => setRep(x._k, 'nombre', e.target.value)} placeholder="Carlos Pérez" />
+                  <input className="inp" type="email" value={x.correo} onChange={e => setRep(x._k, 'correo', e.target.value)} placeholder="carlos@correo.com" />
+                  <input className="inp" inputMode="tel" value={x.tel} onChange={e => setRep(x._k, 'tel', e.target.value)} placeholder="3001234567" />
+                  <button className="btn icono" title="Quitar persona" onClick={() => setReps(l => l.filter(y => y._k !== x._k))}><Icono n="papelera" s={15} /></button>
+                </div>
+              ))}
+              {reps.length === 0 && <div className="muted" style={{ fontSize: 13, padding: '6px 2px' }}>Todavía no hay nadie. Dele "Agregar persona".</div>}
             </div>
           </section>
           <section>
@@ -2971,7 +3118,8 @@ function sanearCot(c) {
       abono: aNum(dp.abono), notas: txt(dp.notas),
       entregas: (Array.isArray(dp.entregas) ? dp.entregas : []).filter(e => e && typeof e === 'object').map(e => ({
         id: txt(e.id) || uid(), cantidad: aNum(e.cantidad), fecha: aISO(e.fecha) || '', hora: txt(e.hora), ciudad: txt(e.ciudad), direccion: txt(e.direccion),
-        barrio: txt(e.barrio), recibe: txt(e.recibe), telRecibe: txt(e.telRecibe), entregada: sinoTxt(e.entregada) })),
+        barrio: txt(e.barrio), recibe: txt(e.recibe), telRecibe: txt(e.telRecibe), entregada: sinoTxt(e.entregada),
+        noEntregada: !sinoTxt(e.entregada) && sinoTxt(e.noEntregada), novedad: txt(e.novedad), recibio: txt(e.recibio), fechaReal: aISO(e.fechaReal) || '', horaReal: txt(e.horaReal), repartidor: txt(e.repartidor) })),
     };
   } else delete o.despacho;
   return o;
@@ -3205,6 +3353,45 @@ function App() {
     else avisar(r.error, true);
   }
 
+  // Marcar entregas desde la ruta del día: res 'ok' (entregada), 'no' (no se entregó) o 'pend' (deshacer).
+  // items: [{ id, idx }]. Si todas las entregas de una cotización quedan entregadas, pasa a Entregada.
+  async function marcarEntregas(items, res, extra = {}) {
+    const hoy = hoyISO(), hora = horaAhora();
+    const porCot = new Map();
+    items.forEach(x => porCot.set(x.id, [...(porCot.get(x.id) || []), x.idx]));
+    let ok = 0; const fallos = [];
+    for (const [id, idxs] of porCot) {
+      const antes = datos.cots.find(c => c.id === id);
+      if (!antes) continue;
+      const dp = despachoDe(antes), notas = [];
+      const entregas = dp.entregas.map((e, i) => {
+        if (!idxs.includes(i)) return e;
+        const parte = dp.entregas.length > 1 ? `Entrega ${i + 1} de ${dp.entregas.length}` : 'Entrega';
+        if (res === 'ok') {
+          const recibio = extra.recibio || e.recibio || e.recibe || antes.contacto || '';
+          notas.push(`${parte}: entregada a las ${hora12(hora)}${recibio ? ', recibió ' + recibio : ''}${extra.repartidor ? ' (llevó ' + extra.repartidor + ')' : ''}`);
+          return { ...e, entregada: true, noEntregada: false, novedad: '', recibio, fechaReal: hoy, horaReal: hora, repartidor: extra.repartidor || e.repartidor || '' };
+        }
+        if (res === 'no') {
+          notas.push(`${parte}: no se entregó (${extra.novedad || 'sin motivo'})`);
+          return { ...e, entregada: false, noEntregada: true, novedad: extra.novedad || '', recibio: '', fechaReal: hoy, horaReal: hora, repartidor: extra.repartidor || e.repartidor || '' };
+        }
+        notas.push(`${parte}: se quitó la marca de entrega`);
+        return { ...e, entregada: false, noEntregada: false, novedad: '', recibio: '', fechaReal: '', horaReal: '', repartidor: '' };
+      });
+      const todasOk = entregas.length > 0 && entregas.every(e => e.entregada);
+      let estado = antes.estado;
+      if (todasOk && estado === 'Por despachar') estado = 'Entregada';
+      if (!todasOk && estado === 'Entregada') estado = 'Por despachar';
+      const cot = { ...antes, estado, despacho: { ...dp, entregas }, actualizado: hoy };
+      const seg = { idCot: id, fecha: hoy, medio: 'Despacho', comentario: notas.join(' · ') + (estado !== antes.estado ? ` → ${estado}` : ''), proximo: null, por: yo.nombre, _k: uid() };
+      const r = await escribirCot(cot, [...datos.segs.filter(sg => sg.idCot === id), seg]);
+      if (r.ok) ok++; else fallos.push(antes.cliente);
+    }
+    if (fallos.length) { avisar(`No se pudo guardar: ${fallos.join(', ')} (otra persona la cambió). Se actualizó la lista; intente de nuevo.`, true); leerTodo(); }
+    else avisar(res === 'ok' ? (items.length === 1 ? 'Entrega marcada como entregada.' : `${items.length} entregas marcadas como entregadas.`) : res === 'no' ? 'Quedó anotado que no se entregó. Cambie la fecha en la ficha para reprogramarla.' : 'Se quitó la marca.');
+  }
+
   // Cambio de estado desde el tablero
   async function cambiarEstado(id, estado) {
     const antes = datos.cots.find(c => c.id === id);
@@ -3418,7 +3605,7 @@ function App() {
           {tabActual === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
           {tabActual === 'cotizaciones' && <Listado cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} nueva={nuevaCot} frio={frio} repetidas={repetidas} />}
           {tabActual === 'tablero' && <Tablero cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} maestro={maestro} />}
-          {tabActual === 'despachos' && <Despachos cots={paraAnalitica} listas={datos.listas} abrir={id => abrirCot(id)} />}
+          {tabActual === 'despachos' && <Despachos cots={paraAnalitica} listas={datos.listas} abrir={id => abrirCot(id)} onMarcar={marcarEntregas} />}
           {tabActual === 'analitica' && <Analitica cots={paraAnalitica} listas={datos.listas} onDescargarExcel={descargarExcel} />}
           </Protegido>
         </main>

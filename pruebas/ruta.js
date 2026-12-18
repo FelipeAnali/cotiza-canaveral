@@ -23,9 +23,9 @@ const manana = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const R = {};
   const ruta = page.locator('.ruta');
   R.fecha_inicial = await ruta.locator('input[type=date]').inputValue();
-  R.orden = await ruta.locator('.ruta-item').allTextContents().then(t => t.map(x => x.slice(0, 45)));
+  R.orden = await ruta.locator('label.ruta-item').allTextContents().then(t => t.map(x => x.slice(0, 45)));
   // Quitar la de las 12 del envío
-  await ruta.locator('.ruta-item', { hasText: 'Medio Día' }).locator('input').uncheck();
+  await ruta.locator('label.ruta-item', { hasText: 'Medio Día' }).locator('input').uncheck();
   R.resumen = await ruta.locator('.fila .muted').first().textContent();
   // Excel
   const [d] = await Promise.all([page.waitForEvent('download'), ruta.getByRole('button', { name: 'Excel de la ruta' }).click()]);
@@ -39,7 +39,7 @@ const manana = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   // Correo: escribe destinatario, escoge Gmail; descarga el Excel y abre la pestaña con todo escrito
   await ruta.getByPlaceholder('Correo de quien entrega').fill('reparto@ejemplo.com');
   for (const [app, dom] of [['gmail', 'mail.google.com'], ['outlook', 'outlook.office.com/owa/?path=/mail/action/compose'], ['outlook2', 'outlook.office.com/mail/deeplink/compose']]) {
-    await ruta.locator('select').selectOption(app);
+    await ruta.locator('select[title="Dónde abrir el correo"]').selectOption(app);
     // (Outlook/Gmail no cargan en el entorno de prueba: se revisa la dirección que el botón abre)
     await page.evaluate(() => { window.__abierta = ''; window.open = u => { window.__abierta = u; return null; }; });
     const [dc] = await Promise.all([page.waitForEvent('download'), ruta.getByRole('button', { name: 'Crear correo' }).click()]);
@@ -52,7 +52,7 @@ const manana = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   R.mensaje = await page.evaluate(() => navigator.clipboard.readText());
   // Mañana
   await ruta.getByRole('button', { name: 'Mañana' }).click();
-  R.manana = await ruta.locator('.ruta-item').allTextContents().then(t => t.map(x => x.slice(0, 40)));
+  R.manana = await ruta.locator('label.ruta-item').allTextContents().then(t => t.map(x => x.slice(0, 40)));
   // Excel del listado de cotizaciones
   await page.locator('aside .nav', { hasText: 'Cotizaciones' }).click();
   const [d2] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel de esta lista' }).click()]);
