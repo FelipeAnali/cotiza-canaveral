@@ -748,10 +748,19 @@ const COLS_DESP = [
   { k: 'novedad',   h: 'Novedad (no se entregó)', w: 26 },
   { k: 'repartidor', h: 'Entregó',               w: 18 },
 ];
-// Al pasar una venta a Entregada, sus entregas pendientes quedan entregadas (con la fecha y hora de ahora)
-function cerrarEntregas(dp, contacto) {
-  const hoy = hoyISO(), hora = new Date().toTimeString().slice(0, 5);
-  return { ...dp, entregas: dp.entregas.map(e => (e.entregada ? e : { ...e, entregada: true, noEntregada: false, recibio: e.recibio || e.recibe || contacto || '', fechaReal: hoy, horaReal: hora })) };
+// Una entrega marcada como entregada ahora: quién recibió (el anotado, si no se dice otro), fecha y hora
+const entregaHecha = (e, contacto, recibio) => ({ ...e, entregada: true, noEntregada: false,
+  recibio: recibio || e.recibio || e.recibe || contacto || '', fechaReal: hoyISO(), horaReal: horaAhora() });
+// Al pasar una venta a Entregada, sus entregas pendientes quedan entregadas
+const cerrarEntregas = (dp, contacto) => ({ ...dp, entregas: dp.entregas.map(e => (e.entregada ? e : entregaHecha(e, contacto))) });
+// Fila del Excel de despachos: una por entrega (e = null: ganada sin entregas programadas)
+function filaDespacho(c, dp, e, n, sedes) {
+  const s = buscarSede(c.sede, sedes);
+  const comun = { idCot: c.id, estado: c.estado, cliente: c.cliente, documento: c.documento, telefono: c.telefono, co: s ? s.codigo : '', sede: s ? s.nombre : c.sede,
+    armado: armadoTexto(dp, sedes), factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura };
+  if (!e) return { ...comun, entrega: 'Sin programar' };
+  return { ...comun, entrega: `${n} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad,
+    direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, ...resultadoEntrega(e) };
 }
 // Resultado de una entrega para el Excel
 const resultadoEntrega = e => ({ entregada: e.entregada ? 'Sí' : e.noEntregada ? 'No se entregó' : 'No', recibio: e.recibio, fechaReal: e.fechaReal, horaReal: e.horaReal, novedad: e.noEntregada ? e.novedad : '', repartidor: e.repartidor });
@@ -896,6 +905,7 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 
 const fechaLocalISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hoyISO = () => fechaLocalISO(new Date());
+const horaAhora = () => new Date().toTimeString().slice(0, 5);   // 'HH:MM'
 const sumarDias = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return fechaLocalISO(d); };
 
 // Convierte lo que venga de Excel (número de serie, texto dd/mm/aaaa, ISO) a 'AAAA-MM-DD'
@@ -977,12 +987,14 @@ function normSedes(arr) {
     return m ? { codigo: m[1], nombre: m[2].trim() } : { codigo: '', nombre: String(x ?? '').trim() };
   }).filter(s => s.nombre);
 }
+// ¿Es el mismo código de sede? "6", "06" y "006" son el mismo
+const mismoCodigo = (codigo, t) => !!codigo && (codigo === t || (/^\d+$/.test(t) && /^\d+$/.test(codigo) && Number(codigo) === Number(t)));
 // Encuentra la sede por código, nombre o "código - nombre" (tolera "Tulua" por "SC TULUA")
 function buscarSede(valor, sedes) {
   if (!valor) return null;
   const n = norm(valor), sinSC = t => norm(t).replace(/^sc /, '');
   const t = String(valor).trim();
-  return sedes.find(s => s.codigo && (s.codigo === t || (/^\d+$/.test(t) && /^\d+$/.test(s.codigo) && Number(s.codigo) === Number(t))))
+  return sedes.find(s => mismoCodigo(s.codigo, t))
     || sedes.find(s => norm(s.nombre) === n || norm(sedeEtiqueta(s)) === n)
     || sedes.find(s => sinSC(s.nombre) === sinSC(valor))
     || unicaQueContiene(valor, sedes) || null;
@@ -1253,12 +1265,8 @@ function escribirLibro({ cots, segs, listas, instr }) {
 
   // Despachos: una fila por entrega de las ganadas (una sin entregas programadas sale en una fila)
   const desp = cots.filter(esGanada).flatMap(c => {
-    const dp = despachoDe(c), s = buscarSede(c.sede, sedes);
-    const comun = { idCot: c.id, estado: c.estado, cliente: c.cliente, documento: c.documento, telefono: c.telefono, co: s ? s.codigo : '', sede: s ? s.nombre : c.sede,
-      armado: armadoTexto(dp, sedes), factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura };
-    if (!dp.entregas.length) return [{ ...comun, entrega: 'Sin programar' }];
-    return dp.entregas.map((e, i) => ({ ...comun, entrega: `${i + 1} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad,
-      direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, ...resultadoEntrega(e) }));
+    const dp = despachoDe(c);
+    return dp.entregas.length ? dp.entregas.map((e, i) => filaDespacho(c, dp, e, i + 1, sedes)) : [filaDespacho(c, dp, null, 0, sedes)];
   });
   XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(desp, COLS_DESP), HOJA_DESP);
 
@@ -1727,6 +1735,9 @@ function TagRepetida({ c, repetidas }) {
   return <span className="repetida" title="Otra cotización tiene el mismo teléfono, correo o nombre completo. Revise que no se esté cotizando dos veces."><Icono n="copia" s={12} />{n + 1} cotizaciones del mismo cliente</span>;
 }
 
+// Mensaje de WhatsApp para quien recibe una entrega: fecha, hora y dirección
+const mensajeAviso = (e, c) => `Hola ${(e.recibe || c.contacto || '').split(' ')[0]}, le escribimos de Supertiendas Cañaveral. Su pedido${e.cantidad ? ` (${e.cantidad} und.)` : ''} se entrega el ${fDia(e.fecha)}${e.hora ? ' a las ' + hora12(e.hora) : ''} en ${[e.direccion, e.barrio, e.ciudad].filter(Boolean).join(', ')}. Gracias.`;
+
 // Mensaje de WhatsApp para hacer seguimiento a una cotización abierta
 function mensajeSeguimiento(c) {
   const nombre = String(c.contacto || '').trim().split(/\s+/)[0] || '';
@@ -2057,8 +2068,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
     let s = null;
     if (campo === 'cod') {
       setCodTxt(v);
-      // "6", "06" y "006" son el mismo código
-      s = t ? listas.Sedes.find(x => x.codigo && (x.codigo === t || (/^\d+$/.test(t) && /^\d+$/.test(x.codigo) && Number(x.codigo) === Number(t)))) : null;
+      s = t ? listas.Sedes.find(x => mismoCodigo(x.codigo, t)) : null;
       if (s) setNomTxt(s.nombre); else if (buscarSede(nomTxt, listas.Sedes)) setNomTxt('');
     } else {
       setNomTxt(v);
@@ -2349,7 +2359,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
                       <span style={{ flex: 1 }} />
                       {telWhatsApp(e.telRecibe || d.telefono) && e.fecha && !e.entregada && (
                         <a className="btn peq" target="_blank" rel="noopener" title="Mensaje para quien recibe, con la fecha y la dirección"
-                          href={`https://wa.me/${telWhatsApp(e.telRecibe || d.telefono)}?text=${encodeURIComponent(`Hola ${(e.recibe || d.contacto || '').split(' ')[0]}, le escribimos de Supertiendas Cañaveral. Su pedido${e.cantidad ? ` (${e.cantidad} und.)` : ''} se entrega el ${fDia(e.fecha)}${e.hora ? ' a las ' + hora12(e.hora) : ''} en ${[e.direccion, e.barrio, e.ciudad].filter(Boolean).join(', ')}. Gracias.`)}`}>
+                          href={`https://wa.me/${telWhatsApp(e.telRecibe || d.telefono)}?text=${encodeURIComponent(mensajeAviso(e, d))}`}>
                           <Icono n="chat" s={14} />Avisar a quien recibe</a>)}
                       {mapaDe(e) && <a className="btn peq" href={mapaDe(e)} target="_blank" rel="noopener" title="Abrir la dirección en Google Maps"><Icono n="mapa" s={14} />Ver en mapa</a>}
                       {maestro && <button className="btn icono" title="Quitar esta entrega" onClick={() => quitarEntrega(i)}><Icono n="papelera" s={15} /></button>}
@@ -2540,8 +2550,15 @@ function mensajeRuta(fecha, lista, negrita, quien) {
   return lineas.join('\n').trim();
 }
 
+// Dirección para abrir un correo nuevo ya escrito en cada servicio (se le agregan to, asunto y cuerpo).
+// Outlook de empresa: la forma "owa" sobrevive mejor al inicio de sesión y a los cambios de dirección de Microsoft.
+const CORREO_WEB = {
+  gmail: 'https://mail.google.com/mail/?view=cm&fs=1&',
+  outlook: 'https://outlook.office.com/owa/?path=/mail/action/compose&',
+  outlook2: 'https://outlook.office.com/mail/deeplink/compose?',
+  hotmail: 'https://outlook.live.com/mail/0/deeplink/compose?',
+};
 const MOTIVOS_NO_ENTREGA = ['No había quién recibiera', 'Dirección errada', 'El cliente pidió otro día', 'No alcanzó el tiempo'];
-const horaAhora = () => new Date().toTimeString().slice(0, 5);
 
 function RutaDelDia({ cots, listas, onMarcar }) {
   const hoy = hoyISO();
@@ -2609,12 +2626,7 @@ function RutaDelDia({ cots, listas, onMarcar }) {
     // y el mensaje queda copiado por si el correo no abre.
     excel();
     try { navigator.clipboard.writeText(cuerpo); } catch {}
-    let url;
-    if (app === 'gmail') url = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${e(asunto)}&body=${e(cuerpoUrl)}`;
-    // Outlook de empresa: la forma "owa" sobrevive mejor al inicio de sesión y a los cambios de dirección de Microsoft
-    else if (app === 'outlook') url = `https://outlook.office.com/owa/?path=/mail/action/compose&to=${to}&subject=${e(asunto)}&body=${e(cuerpoUrl)}`;
-    else if (app === 'outlook2') url = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpoUrl)}`;
-    else if (app === 'hotmail') url = `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpoUrl)}`;
+    const url = CORREO_WEB[app] && CORREO_WEB[app] + `to=${to}&${app === 'gmail' ? 'su' : 'subject'}=${e(asunto)}&body=${e(cuerpoUrl)}`;
     if (url) window.open(url, '_blank', 'noopener');
     else {
       // Programa del PC: los mensajes muy largos no caben en un enlace de correo
@@ -2771,12 +2783,7 @@ function Despachos({ cots, todas, listas, abrir, onMarcar }) {
           </select>
           <span style={{ flex: 1 }} />
           <span className="muted" style={{ fontSize: 13 }}>Clic en una fila para llenar el despacho</span>
-          <button className="btn peq" onClick={() => descargarTabla(filas.map(({ c, dp, e, n }) => {
-            const s = buscarSede(c.sede, listas.Sedes);
-            return { idCot: c.id, estado: c.estado, cliente: c.cliente, documento: c.documento, telefono: c.telefono, co: s ? s.codigo : '', sede: s ? s.nombre : c.sede, armado: armadoTexto(dp, listas.Sedes),
-              factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura,
-              ...(e ? { entrega: `${n} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad, direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, ...resultadoEntrega(e) } : { entrega: 'Sin programar' }) };
-          }), COLS_DESP, 'Despachos', `DESPACHOS_${hoyISO()}.xlsx`)}><Icono n="bajar" s={14} />Excel de esta lista</button>
+          <button className="btn peq" onClick={() => descargarTabla(filas.map(({ c, dp, e, n }) => filaDespacho(c, dp, e, n, listas.Sedes)), COLS_DESP, 'Despachos', `DESPACHOS_${hoyISO()}.xlsx`)}><Icono n="bajar" s={14} />Excel de esta lista</button>
         </div>
         <div className="tabla-wrap">
           <table>
@@ -3229,17 +3236,16 @@ function App() {
     if (!dir) return;
     setSync(x => ({ ...x, leyendo: true }));
     try {
-      const [{ registros: regs, conflictos, distintas }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir).catch(e => ({ _error: e }))]);
+      const [{ registros: regs }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir).catch(e => ({ _error: e }))]);
+      // Si no cambió ningún archivo se deja todo igual (no se recalcula ni se redibuja la pantalla)
+      const mismo = (a, b) => a === b || (a && b && a._copias && b._copias && a.ts === b.ts && a._copias.join() === b._copias.join() && (a.segs || []).length === (b.segs || []).length);
+      setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => mismo(prev.get(k), v)) ? prev : regs));
       if (ls._error) {
         // listas.json no se pudo leer: se siguen usando las que ya había (no se escribe nada)
-        setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => prev.get(k) === v) ? prev : regs));
         setSync({ hora: new Date(), leyendo: false, error: ls._error.message });
         if (!silencioso) avisar(ls._error.message, true);
         return { regs, ls: null };
       }
-      // Si no cambió ningún archivo se deja todo igual (no se recalcula ni se redibuja la pantalla)
-      const mismo = (a, b) => a === b || (a && b && a._copias && b._copias && a.ts === b.ts && a._copias.join() === b._copias.join() && (a.segs || []).length === (b.segs || []).length);
-      setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => mismo(prev.get(k), v)) ? prev : regs));
       setListas(prev => (JSON.stringify(prev) === JSON.stringify(ls) ? prev : ls));
       setListasLeidas(true);
       setSync({ hora: new Date(), leyendo: false, error: '' });
@@ -3438,9 +3444,9 @@ function App() {
         if (!idxs.includes(i)) return e;
         const parte = dp.entregas.length > 1 ? `Entrega ${i + 1} de ${dp.entregas.length}` : 'Entrega';
         if (res === 'ok') {
-          const recibio = extra.recibio || e.recibio || e.recibe || antes.contacto || '';
-          notas.push(`${parte}: entregada a las ${hora12(hora)}${recibio ? ', recibió ' + recibio : ''}${extra.repartidor ? ' (llevó ' + extra.repartidor + ')' : ''}`);
-          return { ...e, entregada: true, noEntregada: false, novedad: '', recibio, fechaReal: hoy, horaReal: hora, repartidor: extra.repartidor || e.repartidor || '' };
+          const hecha = { ...entregaHecha(e, antes.contacto, extra.recibio), novedad: '', repartidor: extra.repartidor || e.repartidor || '' };
+          notas.push(`${parte}: entregada a las ${hora12(hecha.horaReal)}${hecha.recibio ? ', recibió ' + hecha.recibio : ''}${extra.repartidor ? ' (llevó ' + extra.repartidor + ')' : ''}`);
+          return hecha;
         }
         if (res === 'no') {
           notas.push(`${parte}: no se entregó (${extra.novedad || 'sin motivo'})`);
