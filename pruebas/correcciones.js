@@ -25,6 +25,13 @@ const leer = (pc, ruta) => { const v = nube.pc(pc).get(ruta); return v && !v.del
     R.listas_rota_sigue_igual = leer('PCA', 'listas.json') === ROTO;
     R.aviso = (await page.locator('.toast').textContent().catch(() => '')).slice(0, 90);
     R.cotizaciones_visibles = await page.locator('aside .nav', { hasText: 'Despachos' }).count();
+    // Ajustes con las listas sin leer: no deja guardar
+    await page.waitForSelector('.toast', { state: 'detached' });
+    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await page.getByRole('button', { name: 'Guardar ajustes' }).click();
+    await page.waitForTimeout(300);
+    R.ajustes_sin_listas = (await page.locator('.modal-pie span').first().textContent()).slice(0, 60);
+    R.listas_rota_tras_ajustes = leer('PCA', 'listas.json') === ROTO;
     R.errores_1 = errores.filter(e => !/listas/.test(e));
     await page.context().close();
   }

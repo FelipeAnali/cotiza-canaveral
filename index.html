@@ -904,10 +904,14 @@ function aISO(v) {
   if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
   if (v instanceof Date) return fechaLocalISO(v);
   const s = String(v).trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  // Solo fechas que existen (no 31/02 ni mes 18)
+  const valida = (y, mes, dia) => { const d = new Date(Date.UTC(y, mes - 1, dia)); return d.getUTCFullYear() === y && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia; };
+  const armar = (y, mes, dia) => (valida(y, mes, dia) ? `${y}-${pad(mes)}-${pad(dia)}` : null);
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return armar(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  // Día/mes/año (Colombia); si así no existe pero al revés sí (Excel en inglés: 12/18/2026), mes/día/año
+  if (m) return armar(+m[3], +m[2], +m[1]) || armar(+m[3], +m[1], +m[2]);
   return null;
 }
 // 'AAAA-MM-DD' → número de serie de Excel
@@ -1902,6 +1906,12 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
   const soloLectura = !maestro && !esNueva && !abierta;
   const [d, setD] = useState(() => ({ ...cot, items: itemsDe(cot).map(it => ({ ...it })), sede: sedeClaveDe(cot.sede, listas.Sedes), despacho: despachoDe(cot) }));
   const [bit, setBit] = useState(() => [...segsCot]);
+  const original = useRef(null);
+  if (original.current === null) original.current = JSON.stringify(d);
+  // ¿Hay algo escrito sin guardar? Entonces se pregunta antes de cerrar
+  const sinGuardar = () => JSON.stringify(d) !== original.current || bit.length !== segsCot.length;
+  const cerrar = () => { if (!sinGuardar() || window.confirm('¿Cerrar sin guardar? Se pierde lo que escribió en esta cotización.')) onCerrar(); };
+  const abrirOtra = id => { if (!sinGuardar() || window.confirm('¿Abrir la otra cotización sin guardar esta? Se pierde lo que escribió.')) onAbrirOtra(id); };
   const [nota, setNota] = useState({ fecha: hoyISO(), medio: listas.Medios[0] || 'Llamada', comentario: '', proximo: '' });
   const [error, setError] = useState('');
   const [pista, setPista] = useState('');   // mensaje verde de ayuda
@@ -2080,7 +2090,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
   }, []);
 
   return (
-    <div className="fondo" onMouseDown={e => e.target === e.currentTarget && onCerrar()}>
+    <div className="fondo" onMouseDown={e => e.target === e.currentTarget && cerrar()}>
       <div className="modal ancha">
         <div className="modal-cab">
           <span className="titulo">{esNueva ? 'Nueva cotización' : d.cliente}</span>
@@ -2088,7 +2098,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
           {!esNueva && <Badge estado={d.estado} />}
           <span style={{ flex: 1 }} />
           <Contactar tel={d.telefono} msg={esAbierta(d) && !esNueva ? mensajeSeguimiento(d) : ''} />
-          <button className="btn icono" onClick={onCerrar} title="Cerrar"><Icono n="cerrar" s={16} /></button>
+          <button className="btn icono" onClick={cerrar} title="Cerrar"><Icono n="cerrar" s={16} /></button>
         </div>
 
         <div className="modal-cuerpo" ref={cuerpo}>
@@ -2127,7 +2137,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
                       <div className="muted" style={{ fontSize: 12 }}>{o.id} · {o.asesora || 'Sin asesora'} · {fFecha(o.fecha)} · {plata(totalDe(o))}</div>
                     </div>
                     <Badge estado={o.estado} />
-                    <button className="btn peq" onClick={() => onAbrirOtra(o.id)}>Ver</button>
+                    <button className="btn peq" onClick={() => abrirOtra(o.id)}>Ver</button>
                   </div>
                 ))}
               </div>
@@ -2626,7 +2636,7 @@ function RutaDelDia({ cots, listas, onMarcar }) {
         <input type="date" className="inp" value={fecha} onChange={e => setFecha(e.target.value || hoy)} />
         <button className="btn peq" onClick={() => setFecha(hoy)}>Hoy</button>
         <button className="btn peq" onClick={() => setFecha(sumarDias(hoy, 1))}>Mañana</button>
-        <span className="muted" style={{ fontSize: 13 }}>{fDia(fecha)} · {lista.length} por entregar{resueltas.length ? ` · ${resueltas.length} ya resuelta${resueltas.length === 1 ? '' : 's'}` : ''}</span>
+        <span className="muted" style={{ fontSize: 13 }} title="La ruta incluye todas las entregas del día, aunque haya filtros puestos arriba">{fDia(fecha)} · {lista.length} por entregar{resueltas.length ? ` · ${resueltas.length} ya resuelta${resueltas.length === 1 ? '' : 's'}` : ''}</span>
         <span style={{ flex: 1 }} />
         {fechas.filter(f => f !== fecha && f >= hoy).slice(0, 4).map(f => <button key={f} className="btn peq" onClick={() => setFecha(f)}>{fFecha(f).slice(0, 5)}</button>)}
       </div>
@@ -2712,7 +2722,7 @@ function RutaDelDia({ cots, listas, onMarcar }) {
    Una fila por entrega, ordenadas por fecha. Las que no tienen entregas
    programadas salen primero.
    ===================================================================== */
-function Despachos({ cots, listas, abrir, onMarcar }) {
+function Despachos({ cots, todas, listas, abrir, onMarcar }) {
   const [fEstado, setFEstado] = useState('Por despachar');
   const [fPago, setFPago] = useState('');
   const hoy = hoyISO();
@@ -2746,7 +2756,8 @@ function Despachos({ cots, listas, abrir, onMarcar }) {
         <Kpi ico="pausa" lbl="Sin programar" val={sinProgramar} sub="Ganadas sin fecha de entrega" />
         <Kpi ico="plata" lbl="Pago sin confirmar" val={sinPago.length} color={sinPago.length ? 'var(--ambar)' : undefined} sub={plata(sinPago.reduce((s, c) => s + saldo(c), 0)) + ' por cobrar'} />
       </div>
-      <RutaDelDia cots={cots} listas={listas} onMarcar={onMarcar} />
+      {/* La ruta siempre lleva TODAS las entregas del día: los filtros de arriba no la recortan */}
+      <RutaDelDia cots={todas || cots} listas={listas} onMarcar={onMarcar} />
       <div className="card">
         <div className="fila" style={{ marginBottom: 12 }}>
           <div className="seg" style={{ width: 360 }}>
@@ -2871,6 +2882,7 @@ function PanelRespaldos({ raiz, eliminadas, onRecuperar, onRestaurarTodo, onCerr
    Lo que se cambia aquí se guarda en listas.json y lo ven todas.
    ===================================================================== */
 function PanelAjustes({ listas, onGuardar, onCerrar }) {
+  const [inicial] = useState(listas);   // cómo estaban las listas al abrir (para no pisar cambios de otra persona)
   const P = listas.Presupuestos || {};
   // Sedes: una fila por sede (código, nombre y presupuesto)
   const [sedes, setSedes] = useState(() => listas.Sedes.map(s => ({ ...s, ppto: P[sedeClave(s)] ?? P[s.nombre] ?? P[sedeEtiqueta(s)] ?? '', _k: uid() })));
@@ -2905,12 +2917,13 @@ function PanelAjustes({ listas, onGuardar, onCerrar }) {
       nuevas.ClaveMaestro = await huellaClave(clave.nueva);
     }
     setError(''); setGuardando(true);
-    await onGuardar(nuevas);
+    const err = await onGuardar(nuevas, inicial);
     setGuardando(false);
+    if (err) setError(err);
   }
 
   return (
-    <div className="fondo" onMouseDown={e => e.target === e.currentTarget && onCerrar()}>
+    <div className="fondo">
       <div className="modal" style={{ width: 'min(820px,100%)' }}>
         <div className="modal-cab">
           <Icono n="ajustes" /><span className="titulo">Ajustes</span>
@@ -3188,6 +3201,7 @@ function App() {
   const [recordada, setRecordada] = useState(null); // carpeta usada antes en este navegador
   const [registros, setRegistros] = useState(new Map());
   const [listas, setListas] = useState(LISTAS_DEF);
+  const [listasLeidas, setListasLeidas] = useState(false);   // false = se están mostrando las de fábrica
   const [yo, setYo] = useState(() => { try { return JSON.parse(recordar.get('yo')) || null; } catch { return null; } });
   const [editandoYo, setEditandoYo] = useState(false);
   const [sync, setSync] = useState({ hora: null, leyendo: false, error: '' });
@@ -3227,6 +3241,7 @@ function App() {
       const mismo = (a, b) => a === b || (a && b && a._copias && b._copias && a.ts === b.ts && a._copias.join() === b._copias.join() && (a.segs || []).length === (b.segs || []).length);
       setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => mismo(prev.get(k), v)) ? prev : regs));
       setListas(prev => (JSON.stringify(prev) === JSON.stringify(ls) ? prev : ls));
+      setListasLeidas(true);
       setSync({ hora: new Date(), leyendo: false, error: '' });
       if (!silencioso) avisar('Actualizado');
       return { regs, ls };
@@ -3242,6 +3257,7 @@ function App() {
       if (!handle) handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'cotizaciones' });
       if (!(await pedirPermiso(handle))) return avisar('Sin permiso no se puede usar la carpeta.', true);
       cache.current = new Map();
+      setListasLeidas(false);
       await recordarCarpeta(handle);
       setRaiz(handle);
       const r = await leerTodo(handle);
@@ -3492,16 +3508,27 @@ function App() {
   }
 
   // Guardar ajustes (listas y presupuestos) en listas.json para todas
-  async function guardarAjustes(nuevas) {
-    if (copiaVieja) return avisar(AVISO_VIEJA, true);
+  // Guarda Ajustes. Devuelve un texto de error (o nada si se guardó).
+  // Por cada lista: si aquí no se cambió, queda la de la carpeta; si aquí se cambió y otra persona
+  // también la cambió mientras tanto, no se guarda (para no borrar lo de la otra persona).
+  async function guardarAjustes(nuevas, inicial) {
+    if (copiaVieja) return AVISO_VIEJA;
+    if (!listasLeidas) return 'Las listas de la carpeta todavía no se han podido leer (OneDrive puede estar sincronizando). Cierre Ajustes, espere un momento y vuelva a abrirlo.';
     try {
-      // Se conserva la lista de asesoras más reciente de la carpeta (pudo cambiar mientras se editaba)
       const actuales = await leerListas(raiz);
-      const final = { ...nuevas, Asesoras: [...new Set([...(actuales.Asesoras || []), ...(nuevas.Asesoras || [])])],
-        ClaveMaestro: nuevas.ClaveMaestro !== listas.ClaveMaestro ? nuevas.ClaveMaestro : actuales.ClaveMaestro };
+      const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      const NOMBRES = { Sedes: 'las sedes', Presupuestos: 'los presupuestos', Motivos: 'los motivos', Medios: 'los medios', Repartidores: 'las personas que entregan' };
+      const final = { ...actuales };
+      for (const k of Object.keys(NOMBRES)) {
+        if (igual(nuevas[k], inicial[k])) continue;                        // aquí no se cambió: queda la de la carpeta
+        if (!igual(actuales[k], inicial[k])) return `Otra persona cambió ${NOMBRES[k]} mientras usted tenía Ajustes abierto. Cierre Ajustes y vuelva a abrirlo para ver lo nuevo.`;
+        final[k] = nuevas[k];
+      }
+      final.Asesoras = [...new Set([...(actuales.Asesoras || []), ...(nuevas.Asesoras || [])])];
+      final.ClaveMaestro = nuevas.ClaveMaestro !== inicial.ClaveMaestro ? nuevas.ClaveMaestro : actuales.ClaveMaestro;
       await escribirListas(raiz, final);
       setListas(final); setVerAjustes(false); avisar('Ajustes guardados');
-    } catch (e) { avisar('No se pudieron guardar los ajustes: ' + e.message, true); }
+    } catch (e) { return 'No se pudieron guardar los ajustes: ' + e.message; }
   }
 
   // Restaurar una copia diaria completa (reemplaza las cotizaciones actuales)
@@ -3687,7 +3714,7 @@ function App() {
           {tabActual === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
           {tabActual === 'cotizaciones' && <Listado cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} nueva={nuevaCot} frio={frio} repetidas={repetidas} />}
           {tabActual === 'tablero' && <Tablero cots={visibles} listas={datos.listas} abrir={id => abrirCot(id)} cambiarEstado={cambiarEstado} frio={frio} repetidas={repetidas} maestro={maestro} />}
-          {tabActual === 'despachos' && <Despachos cots={paraAnalitica} listas={datos.listas} abrir={id => abrirCot(id)} onMarcar={marcarEntregas} />}
+          {tabActual === 'despachos' && <Despachos cots={paraAnalitica} todas={datos.cots} listas={datos.listas} abrir={id => abrirCot(id)} onMarcar={marcarEntregas} />}
           {tabActual === 'analitica' && <Analitica cots={paraAnalitica} listas={datos.listas} onDescargarExcel={descargarExcel} />}
           </Protegido>
         </main>
