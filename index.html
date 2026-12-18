@@ -748,6 +748,11 @@ const COLS_DESP = [
   { k: 'novedad',   h: 'Novedad (no se entregó)', w: 26 },
   { k: 'repartidor', h: 'Entregó',               w: 18 },
 ];
+// Al pasar una venta a Entregada, sus entregas pendientes quedan entregadas (con la fecha y hora de ahora)
+function cerrarEntregas(dp, contacto) {
+  const hoy = hoyISO(), hora = new Date().toTimeString().slice(0, 5);
+  return { ...dp, entregas: dp.entregas.map(e => (e.entregada ? e : { ...e, entregada: true, noEntregada: false, recibio: e.recibio || e.recibe || contacto || '', fechaReal: hoy, horaReal: hora })) };
+}
 // Resultado de una entrega para el Excel
 const resultadoEntrega = e => ({ entregada: e.entregada ? 'Sí' : e.noEntregada ? 'No se entregó' : 'No', recibio: e.recibio, fechaReal: e.fechaReal, horaReal: e.horaReal, novedad: e.noEntregada ? e.novedad : '', repartidor: e.repartidor });
 // Enlace de Google Maps con la dirección de la entrega
@@ -1347,7 +1352,8 @@ const EN_MARCO = (() => { try { return window.self !== window.top; } catch { ret
 const SOPORTA_CARPETA = typeof window.showDirectoryPicker === 'function' && !EN_MARCO;
 const SEGUNDOS_REVISION = 20;
 // Versión de la página. Se anota en listas.json: si una copia más vieja abre la carpeta, avisa.
-const VERSION_APP = 4;
+const VERSION_APP = 5;
+const AVISO_VIEJA = 'Esta copia de la página es vieja y solo deja ver: alguien ya usa una versión más nueva con esta carpeta. Abra la página de GitHub (Ctrl+F5) o descargue la nueva.';
 const RESPALDOS_MAX = 30;
 // Nombre de archivo de una cotización. El grupo 2 captura el sufijo que OneDrive
 // agrega a las copias en conflicto (ej. "COT-AN-0001-PC-ANA.json").
@@ -1464,10 +1470,27 @@ async function escribirRegistro(raiz, reg) {
   await escribirArchivo(await subcarpeta(raiz, 'datos'), reg.id + '.json', JSON.stringify(reg, null, 1));
 }
 
+// Lee listas.json. null = no existe (carpeta nueva). Si existe pero no se puede leer
+// (OneDrive lo está bajando, está a medio escribir) reintenta y después da error:
+// así nunca se reemplaza por las listas de fábrica.
+async function leerArchivoListas(raiz) {
+  for (let intento = 0; intento < 3; intento++) {
+    let fh;
+    try { fh = await raiz.getFileHandle('listas.json'); }
+    catch (e) { if (e && e.name === 'NotFoundError') return null; throw e; }
+    try { const t = await (await fh.getFile()).text(); if (t.trim()) { const o = JSON.parse(t); if (o && typeof o === 'object') return o; } } catch {}
+    await new Promise(ok => setTimeout(ok, 700));
+  }
+  throw new Error('No se pudo leer listas.json (puede estar sincronizándose con OneDrive). Espere un momento e intente de nuevo.');
+}
+
 // Listas compartidas (tipos, motivos, medios, asesoras)
 async function leerListas(raiz) {
-  const l = await leerJSON(raiz, 'listas.json');
+  const l = await leerArchivoListas(raiz);
   const listas = JSON.parse(JSON.stringify(LISTAS_DEF));
+  // Lo que traiga listas.json y esta versión no conozca se conserva tal cual (lo escribió una versión más nueva)
+  if (l) Object.keys(l).forEach(k => { if (!(k in listas) && !k.startsWith('_') && !['Presupuestos', 'ClaveMaestro', 'VersionApp', 'Repartidores'].includes(k)) listas[k] = l[k]; });
+  listas._nuevo = !l;
   if (l) Object.keys(LISTAS_DEF).forEach(k => { if (Array.isArray(l[k]) && (l[k].length || k === 'Asesoras')) listas[k] = l[k]; });
   listas.Estados = ESTADOS;
   listas.Tipos = TIPOS;                       // solo dos tipos, siempre
@@ -1484,7 +1507,8 @@ async function leerListas(raiz) {
   listas.Presupuestos = Object.fromEntries(Object.entries(listas.Presupuestos || {}).map(([k, v]) => [k, aNum(v)]).filter(([, v]) => v > 0));
   return listas;
 }
-const escribirListas = (raiz, listas) => escribirArchivo(raiz, 'listas.json', JSON.stringify({ ...listas, VersionApp: Math.max(Number(listas.VersionApp) || 0, VERSION_APP) }, null, 1));
+const escribirListas = (raiz, listas) => escribirArchivo(raiz, 'listas.json', JSON.stringify({ ...limpiarListas(listas), VersionApp: Math.max(Number(listas.VersionApp) || 0, VERSION_APP) }, null, 1));
+const limpiarListas = l => Object.fromEntries(Object.entries(l).filter(([k]) => !k.startsWith('_')));
 
 // Si una pantalla falla, se muestra el error en vez de dejar la página en blanco
 class Protegido extends React.Component {
@@ -1997,6 +2021,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
     const final = { ...d, items, cliente: d.cliente.trim(), tipo: tipoDe({ items }), cantidad: cantidadDe({ items }), valorUnit: null, valorGlobal: null, total, actualizado: hoyISO() };
     // El despacho solo se guarda si es una ganada o si ya tenía datos (ej. el Maestro devolvió el estado)
     if (esGanada(final) || cot.despacho) final.despacho = { ...dp, abono: dp.pago === 'Abono' ? dp.abono : null, armadoSede: dp.armado === 'Sede' ? dp.armadoSede : '' };
+    if (final.estado === 'Entregada' && estadoInicial !== 'Entregada' && final.despacho) final.despacho = cerrarEntregas(final.despacho, final.contacto);
     else delete final.despacho;
     setGuardandoFicha(true);
     const r = await onGuardar(final, bit, { forzar: forzar === 'conflicto' });
@@ -2463,9 +2488,10 @@ const COLS_RUTA = [
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const fDia = iso => (iso ? DIAS[new Date(iso + 'T00:00:00').getDay()] + ' ' + fFecha(iso) : '');
 const hora12 = h => { if (!h) return ''; const [H, M] = h.split(':').map(Number); return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'a. m.' : 'p. m.'}`; };
-// Lo que hay que cobrar en la entrega: todo si el pago está pendiente; el saldo si fue abono (solo en la primera entrega)
-function porCobrar(c, dp, n) {
-  if (n > 1) return null;
+// Lo que hay que cobrar en la entrega: todo si el pago está pendiente; el saldo si fue abono (solo en la próxima entrega que falta)
+function porCobrar(c, dp, e) {
+  const pendientes = dp.entregas.filter(x => !x.entregada).sort((a, b) => ((a.fecha || '9999') + (a.hora || '')).localeCompare((b.fecha || '9999') + (b.hora || '')));
+  if (pendientes[0] !== e) return null;
   if (dp.pago === 'Pendiente pago') return c.valorFactura || null;
   if (dp.pago === 'Abono') return Math.max(0, (c.valorFactura || 0) - (dp.abono || 0)) || null;
   return null;
@@ -2480,7 +2506,7 @@ function entregasDelDia(cots, fecha, sedes) {
       const est = e.entregada || c.estado === 'Entregada' ? 'ok' : e.noEntregada ? 'no' : 'pend';
       out.push({ k: c.id + '-' + i, id: c.id, idx: i, est, recibio: e.recibio, horaReal: e.horaReal, novedad: e.novedad, mapa: mapaDe(e), cliente: c.cliente, hora: e.hora || '', direccion: e.direccion, barrio: e.barrio, ciudad: e.ciudad,
         recibe: e.recibe || c.contacto, telRecibe: e.telRecibe || c.telefono, cantidad: e.cantidad, productos: itemsDe(c).map(it => it.desc).filter(Boolean).join(', '),
-        armado: armadoTexto(dp, sedes), cobrar: porCobrar(c, dp, i + 1), notas: dp.notas, parte: dp.entregas.length > 1 ? `entrega ${i + 1} de ${dp.entregas.length}` : '' });
+        armado: armadoTexto(dp, sedes), cobrar: porCobrar(c, dp, e), notas: dp.notas, parte: dp.entregas.length > 1 ? `entrega ${i + 1} de ${dp.entregas.length}` : '' });
     });
   });
   return out.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.cliente.localeCompare(b.cliente)).map((x, i) => ({ ...x, orden: i + 1 }));
@@ -2546,33 +2572,48 @@ function RutaDelDia({ cots, listas, onMarcar }) {
     if (window.confirm(`¿Marcar ${elegidas.length === 1 ? 'la entrega seleccionada' : 'las ' + elegidas.length + ' entregas seleccionadas'} como entregada${elegidas.length === 1 ? '' : 's'}?`)) marcar(elegidas, 'ok');
   };
   const excel = () => descargarTabla(elegidas, COLS_RUTA, 'Ruta', nombreArchivo);
+  // Gmail, Outlook y WhatsApp no abren direcciones muy largas: si el mensaje no cabe,
+  // se manda un resumen y el mensaje completo queda copiado para pegarlo con Ctrl+V
+  const LIMITE_URL = 6000;
+  const resumenRuta = () => `Ruta de entregas – ${fDia(fecha)}: ${elegidas.length} entregas.\n\nEl detalle (horas, direcciones y mapas) va en el Excel ${nombreArchivo}.`;
   const whatsapp = () => {
     const tel = repSel ? telWhatsApp(repSel.tel) : null;
-    window.open(`https://wa.me/${tel || ''}?text=` + encodeURIComponent(mensajeRuta(fecha, elegidas, true, repSel && repSel.nombre)), '_blank', 'noopener');
+    const completo = mensajeRuta(fecha, elegidas, true, repSel && repSel.nombre);
+    let txt = completo;
+    if (encodeURIComponent(completo).length > LIMITE_URL) {
+      try { navigator.clipboard.writeText(completo); } catch {}
+      txt = (repSel ? `Hola ${repSel.nombre.split(' ')[0]}, ` : '') + resumenRuta();
+      setAvisoCorreo('La ruta es muy larga para mandarla escrita por WhatsApp: se abrió con un resumen y el mensaje completo quedó copiado. Péguelo en el chat con Ctrl+V, o adjunte el Excel.');
+    }
+    window.open(`https://wa.me/${tel || ''}?text=` + encodeURIComponent(txt), '_blank', 'noopener');
   };
   const correo = () => {
     recordar.set('correoRuta', para);
     recordar.set('correoApp', app);
     const asunto = 'Ruta de entregas ' + fDia(fecha);
     const cuerpo = texto + '\n\n(El Excel de la ruta va adjunto: ' + nombreArchivo + ')';
+    const largo = encodeURIComponent(cuerpo).length > LIMITE_URL;
+    const cuerpoUrl = largo ? resumenRuta() + '\n\n[Pegue aquí con Ctrl+V el mensaje completo de la ruta: ya quedó copiado.]' : cuerpo;
     const e = encodeURIComponent, to = e((para || '').trim());
     // El Excel se descarga de una vez para tenerlo listo para adjuntar,
     // y el mensaje queda copiado por si el correo no abre.
     excel();
     try { navigator.clipboard.writeText(cuerpo); } catch {}
     let url;
-    if (app === 'gmail') url = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${e(asunto)}&body=${e(cuerpo)}`;
+    if (app === 'gmail') url = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${e(asunto)}&body=${e(cuerpoUrl)}`;
     // Outlook de empresa: la forma "owa" sobrevive mejor al inicio de sesión y a los cambios de dirección de Microsoft
-    else if (app === 'outlook') url = `https://outlook.office.com/owa/?path=/mail/action/compose&to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
-    else if (app === 'outlook2') url = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
-    else if (app === 'hotmail') url = `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
+    else if (app === 'outlook') url = `https://outlook.office.com/owa/?path=/mail/action/compose&to=${to}&subject=${e(asunto)}&body=${e(cuerpoUrl)}`;
+    else if (app === 'outlook2') url = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpoUrl)}`;
+    else if (app === 'hotmail') url = `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpoUrl)}`;
     if (url) window.open(url, '_blank', 'noopener');
     else {
       // Programa del PC: los mensajes muy largos no caben en un enlace de correo
       const corto = cuerpo.length > 1500 ? cuerpo.slice(0, 1400) + '\n\n[El mensaje completo quedó copiado: péguelo aquí con Ctrl+V]' : cuerpo;
       window.location.href = `mailto:${to}?subject=${e(asunto)}&body=${e(corto)}`;
     }
-    setAvisoCorreo('Se descargó ' + nombreArchivo + ' para adjuntarlo, y el mensaje quedó copiado. Si el correo no aparece escrito, dele "Nuevo correo" y pegue con Ctrl+V.');
+    setAvisoCorreo(largo && url
+      ? 'Se descargó ' + nombreArchivo + ' para adjuntarlo. La ruta es muy larga para escribirla sola en el correo: el correo trae un resumen y el mensaje completo quedó copiado; péguelo con Ctrl+V.'
+      : 'Se descargó ' + nombreArchivo + ' para adjuntarlo, y el mensaje quedó copiado. Si el correo no aparece escrito, dele "Nuevo correo" y pegue con Ctrl+V.');
   };
   const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch {} };
   const hayAlgo = elegidas.length > 0;
@@ -3113,10 +3154,12 @@ function sanearCot(c) {
   if (o.despacho && typeof o.despacho === 'object') {
     const dp = o.despacho;
     o.despacho = {
+      ...dp,
       armado: dp.armado === 'CEDI' || dp.armado === 'Sede' ? dp.armado : '', armadoSede: txt(dp.armadoSede),
       factura: FACTURAS.includes(dp.factura) ? dp.factura : normFactura(dp.factura), pago: PAGOS.includes(dp.pago) ? dp.pago : normPago(dp.pago),
       abono: aNum(dp.abono), notas: txt(dp.notas),
       entregas: (Array.isArray(dp.entregas) ? dp.entregas : []).filter(e => e && typeof e === 'object').map(e => ({
+        ...e,
         id: txt(e.id) || uid(), cantidad: aNum(e.cantidad), fecha: aISO(e.fecha) || '', hora: txt(e.hora), ciudad: txt(e.ciudad), direccion: txt(e.direccion),
         barrio: txt(e.barrio), recibe: txt(e.recibe), telRecibe: txt(e.telRecibe), entregada: sinoTxt(e.entregada),
         noEntregada: !sinoTxt(e.entregada) && sinoTxt(e.noEntregada), novedad: txt(e.novedad), recibio: txt(e.recibio), fechaReal: aISO(e.fechaReal) || '', horaReal: txt(e.horaReal), repartidor: txt(e.repartidor) })),
@@ -3172,7 +3215,14 @@ function App() {
     if (!dir) return;
     setSync(x => ({ ...x, leyendo: true }));
     try {
-      const [{ registros: regs, conflictos, distintas }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir)]);
+      const [{ registros: regs, conflictos, distintas }, ls] = await Promise.all([leerRegistros(dir, cache.current), leerListas(dir).catch(e => ({ _error: e }))]);
+      if (ls._error) {
+        // listas.json no se pudo leer: se siguen usando las que ya había (no se escribe nada)
+        setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => prev.get(k) === v) ? prev : regs));
+        setSync({ hora: new Date(), leyendo: false, error: ls._error.message });
+        if (!silencioso) avisar(ls._error.message, true);
+        return { regs, ls: null };
+      }
       // Si no cambió ningún archivo se deja todo igual (no se recalcula ni se redibuja la pantalla)
       const mismo = (a, b) => a === b || (a && b && a._copias && b._copias && a.ts === b.ts && a._copias.join() === b._copias.join() && (a.segs || []).length === (b.segs || []).length);
       setRegistros(prev => (prev.size === regs.size && [...regs].every(([k, v]) => mismo(prev.get(k), v)) ? prev : regs));
@@ -3195,9 +3245,10 @@ function App() {
       await recordarCarpeta(handle);
       setRaiz(handle);
       const r = await leerTodo(handle);
-      if (r) {
-        // Si la carpeta es nueva, se crean listas.json y las subcarpetas
-        if (!(await leerJSON(handle, 'listas.json')) || r.ls.VersionApp < VERSION_APP) await escribirListas(handle, r.ls);
+      if (r && !r.ls) avisar('Conectado, pero ' + (await leerListas(handle).then(() => 'las listas se están sincronizando.', e => e.message.charAt(0).toLowerCase() + e.message.slice(1))), true);
+      if (r && r.ls) {
+        // Si la carpeta es nueva, se crean listas.json y las subcarpetas (solo si de verdad no existe)
+        if (r.ls._nuevo || r.ls.VersionApp < VERSION_APP) await escribirListas(handle, r.ls);
         respaldoDiario(handle, r.regs, r.ls);
         avisar(`Conectado a "${handle.name}": ${[...r.regs.values()].filter(x => !x.eliminado).length} cotizaciones`);
       }
@@ -3225,6 +3276,7 @@ function App() {
   // Antes de escribir revisa si alguien más la cambió desde que se leyó (conflicto).
   async function escribirCot(cot, segs, { forzar = false, eliminado = false } = {}) {
     const idOriginal = cot.id;
+    if (copiaVieja) return { error: AVISO_VIEJA };
     try {
       const copias = cot._copias || [];
       const provisional = !ID_VALIDO.test(cot.id);   // venía de una copia en conflicto de otra cotización
@@ -3314,6 +3366,8 @@ function App() {
     [...new Set([...datos.listas.Asesoras, ...datos.cots.map(c => c.asesora)].filter(Boolean))].sort(), [datos]);
 
   const maestro = !!(yo && yo.perfil === 'maestro');
+  // Una versión más nueva ya usa esta carpeta: esta copia solo deja ver (si escribiera, borraría datos que no conoce)
+  const copiaVieja = Number(listas.VersionApp) > VERSION_APP;
   // Lo que se ve en Inicio, Cotizaciones y Tablero: todas o solo las mías
   const base = verTodas || !yo ? datos.cots : datos.cots.filter(c => c.asesora === yo.nombre);
   // Filtros (empresa, contacto, NIT, asesora, sede, tipo): los mismos en todas las pestañas
@@ -3400,7 +3454,8 @@ function App() {
     if (estado === 'Por despachar' && !esGanada(antes)) { abrirCot(id, 'acepto'); return; }
     if (estado === 'Entregada' && !esGanada(antes)) { abrirCot(id, 'acepto'); avisar('Primero confirme la venta; luego márquela como entregada.'); return; }
     if (estado === 'Perdida') { abrirCot(id, 'nointeresa'); return; }
-    const r = await escribirCot({ ...antes, estado, actualizado: hoyISO() }, datos.segs.filter(sg => sg.idCot === id));
+    const despacho = estado === 'Entregada' && antes.despacho ? cerrarEntregas(despachoDe(antes), antes.contacto) : antes.despacho;
+    const r = await escribirCot({ ...antes, estado, actualizado: hoyISO(), ...(despacho ? { despacho } : {}) }, datos.segs.filter(sg => sg.idCot === id));
     if (r.conflicto) { avisar(`${r.conflicto.por} acaba de cambiar esta cotización. Intente de nuevo.`, true); leerTodo(); }
     else if (r.error) avisar(r.error, true);
     else if (ORDEN_ESTADO[estado] < ORDEN_ESTADO[antes.estado]) avisar(`${antes.cliente}: se devolvió a ${estado}.`);
@@ -3438,6 +3493,7 @@ function App() {
 
   // Guardar ajustes (listas y presupuestos) en listas.json para todas
   async function guardarAjustes(nuevas) {
+    if (copiaVieja) return avisar(AVISO_VIEJA, true);
     try {
       // Se conserva la lista de asesoras más reciente de la carpeta (pudo cambiar mientras se editaba)
       const actuales = await leerListas(raiz);
@@ -3450,33 +3506,59 @@ function App() {
 
   // Restaurar una copia diaria completa (reemplaza las cotizaciones actuales)
   async function restaurarTodo(nombre) {
+    if (copiaVieja) return avisar(AVISO_VIEJA, true);
     const resp = await leerRespaldo(raiz, nombre);
-    if (!resp) return avisar('No se pudo leer ese respaldo.', true);
+    if (!resp || !Array.isArray(resp.registros)) return avisar('No se pudo leer ese respaldo.', true);
+    const ts = new Date().toISOString(), por = yo.nombre + ' (restauración)';
+    const usados = new Set([...registros.keys()].filter(k => ID_VALIDO.test(k)));
+    const restauradas = new Set();
     let n = 0;
-    for (const reg of resp.registros) {
-      await escribirRegistro(raiz, { ...reg, ts: new Date().toISOString(), por: yo.nombre + ' (restauración)' }); n++;
+    for (const original of resp.registros) {
+      if (!original || !original.cot) continue;
+      let reg = limpiar(original);
+      // Una copia en conflicto que estaba aparte (ID provisional): recibe un número definitivo
+      if (!ID_VALIDO.test(String(reg.id))) {
+        const id = idLibre(String(reg.id).replace(/^(COT-(?:[A-Z]{2,4}-)?\d{4,}).*$/i, '$1'), [...usados]);
+        reg = { ...reg, id, cot: { ...reg.cot, id }, segs: (reg.segs || []).map(sg => ({ ...sg, idCot: id })) };
+      }
+      reg.id = String(reg.id).toUpperCase();
+      usados.add(reg.id); restauradas.add(reg.id);
+      await escribirRegistro(raiz, { ...reg, cot: limpiar(reg.cot), ts, por }); n++;
     }
-    await escribirListas(raiz, resp.listas);
+    // Las que se crearon después de ese día van a la papelera (se pueden recuperar)
+    let papelera = 0;
+    for (const [id, reg] of registros) {
+      if (restauradas.has(id) || !ID_VALIDO.test(id) || !reg || !reg.cot || reg.eliminado) continue;
+      await escribirRegistro(raiz, { ...limpiar(reg), id, eliminado: true, ts, por }); papelera++;
+    }
+    // Listas del respaldo, pero se mantiene la clave de Maestro actual
+    await escribirListas(raiz, { ...resp.listas, ClaveMaestro: listas.ClaveMaestro || (resp.listas && resp.listas.ClaveMaestro) || '' });
     setVerRespaldos(false);
     await leerTodo();
-    avisar(`Se restauraron ${n} cotizaciones del ${fFecha(nombre.replace('.json', ''))}.`);
+    avisar(`Se restauraron ${n} cotizaciones del ${fFecha(nombre.replace('.json', ''))}.${papelera ? ` ${papelera} creada${papelera === 1 ? '' : 's'} después pasaron a la papelera.` : ''}`);
   }
 
   // Importar un Excel de cotizaciones (por ejemplo, el que se usaba antes) a la carpeta.
   // Las que ya existen con el mismo ID no se tocan.
   async function importarExcel(file) {
+    if (copiaVieja) return avisar(AVISO_VIEJA, true);
     try {
       const d = leerLibro(await file.arrayBuffer());
       let nuevas = 0, existentes = 0;
       const usados = new Set(registros.keys());
+      const usadosMay = () => [...usados].map(x => x.toUpperCase());
       for (let c of d.cots) {
-        // Filas sin ID en el Excel: se les da un número que no use ninguna otra cotización
-        if (c._sinId) c = { ...c, id: idLibre('COT-0000', [...usados]) };
-        else if (registros.has(c.id)) { existentes++; continue; }
+        const idExcel = String(c.id || '').trim(), idMay = idExcel.toUpperCase();
+        const segsDe = d.segs.filter(sg => String(sg.idCot || '').trim().toUpperCase() === idMay && idMay);
+        // Filas sin ID, o con un ID que no es del tipo COT-0001 / COT-AN-0001: se les da un número libre
+        // (el ID que traía el Excel queda anotado en Observaciones)
+        if (c._sinId || !ID_VALIDO.test(idMay)) c = { ...c, id: idLibre('COT-0000', usadosMay()), obs: [c.obs, !c._sinId && idExcel ? 'ID en el Excel: ' + idExcel : ''].filter(Boolean).join(' · ') };
+        else if (registros.has(idMay) || usados.has(idMay)) { existentes++; continue; }
+        else c = { ...c, id: idMay };
         usados.add(c.id);
         // Sede reconocida en la lista (si se puede) y fecha de arranque para saber cuándo se enfría
         c = { ...c, sede: sedeClaveDe(c.sede, listas.Sedes), actualizado: c.actualizado || hoyISO() };
-        const reg = { id: c.id, cot: limpiar({ ...c, creadoPor: c.asesora || yo.nombre }), segs: d.segs.filter(sg => sg.idCot === c.id).map(limpiar), ts: new Date().toISOString(), por: yo.nombre + ' (importó Excel)', eliminado: false };
+        const reg = { id: c.id, cot: limpiar({ ...c, creadoPor: c.asesora || yo.nombre }), segs: segsDe.map(sg => limpiar({ ...sg, idCot: c.id })), ts: new Date().toISOString(), por: yo.nombre + ' (importó Excel)', eliminado: false };
         await escribirRegistro(raiz, reg); nuevas++;
       }
       // Se unen las listas del Excel con las de la carpeta
@@ -3599,7 +3681,7 @@ function App() {
         </header>
 
         <main>
-          {datos.listas.VersionApp > VERSION_APP && <div className="aviso" style={{ margin: 0 }}><Icono n="alerta" s={16} />Esta copia de la página es vieja: alguien ya usa una versión más nueva con esta carpeta. Use la página de GitHub o descargue la nueva para que todo funcione bien.</div>}
+          {copiaVieja && <div className="aviso" style={{ margin: 0, background: '#fde7e3', color: 'var(--rojo)' }}><Icono n="alerta" s={16} />{AVISO_VIEJA}</div>}
           <BarraFiltros filtros={filtros} setFiltros={setFiltros} asesoras={asesorasConocidas} sedes={datos.listas.Sedes} maestro={maestro} />
           <Protegido key={tabActual} onVolver={() => setTab('inicio')}>
           {tabActual === 'inicio' && <Inicio cots={visibles} abrir={id => abrirCot(id)} accionRapida={accionRapida} frio={frio} repetidas={repetidas} />}
