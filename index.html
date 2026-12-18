@@ -536,6 +536,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .paso-chip:hover{border-color:var(--forest)}
   .paso-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(118,118,128,.14);font-size:12px}
   .paso-chip.ok .paso-n{background:var(--forest);color:#fff}
+  .ruta-lista{display:grid;gap:6px}
+  .ruta-item{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--sep);border-radius:10px;background:#fafcf9;cursor:pointer}
+  .ruta-item.fuera{opacity:.45;background:#fff}
+  .ruta-item input{width:18px;height:18px;accent-color:var(--forest)}
+  .ruta-hora{min-width:78px;font-variant-numeric:tabular-nums}
   .dato-fijo{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px;font-size:15px;font-weight:600;color:var(--texto)}
   .entrega{border:1px solid var(--sep);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fafcf9}
   .entrega.lista-ok{background:#f1faea;border-color:#cfe5c5}
@@ -1765,6 +1770,7 @@ function Inicio({ cots, abrir, accionRapida, frio, repetidas }) {
    8. PESTAÑA COTIZACIONES – listado con búsqueda y filtros
    ===================================================================== */
 function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
+  const excelLista = lista => descargarTabla(lista.map(c => filaListaCot(c, listas.Sedes)), COLS_LISTA_COT, 'Cotizaciones', `COTIZACIONES_lista_${hoyISO()}.xlsx`);
   const [fEstado, setFEstado] = useState('');
 
   const filtradas = useMemo(() => cots
@@ -1785,6 +1791,7 @@ function Listado({ cots, listas, abrir, nueva, frio, repetidas }) {
           <option value="__repetidas">Posibles repetidas</option>
         </select>
         <span style={{ flex: 1 }} />
+        <button className="btn" onClick={() => excelLista(filtradas)} disabled={!filtradas.length}><Icono n="bajar" s={16} />Excel de esta lista</button>
         <button className="btn lima" onClick={nueva}><Icono n="mas" s={16} />Nueva cotización</button>
       </div>
       <div className="tabla-wrap">
@@ -2270,6 +2277,10 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
                       Entrega {i + 1}
                       <label className="check"><input type="checkbox" checked={!!e.entregada} onChange={ev => setEnt(i, 'entregada', ev.target.checked)} />Entregada</label>
                       <span style={{ flex: 1 }} />
+                      {telWhatsApp(e.telRecibe || d.telefono) && e.fecha && !e.entregada && (
+                        <a className="btn peq" target="_blank" rel="noopener" title="Mensaje para quien recibe, con la fecha y la dirección"
+                          href={`https://wa.me/${telWhatsApp(e.telRecibe || d.telefono)}?text=${encodeURIComponent(`Hola ${(e.recibe || d.contacto || '').split(' ')[0]}, le escribimos de Supertiendas Cañaveral. Su pedido${e.cantidad ? ` (${e.cantidad} und.)` : ''} se entrega el ${fDia(e.fecha)}${e.hora ? ' a las ' + hora12(e.hora) : ''} en ${[e.direccion, e.barrio, e.ciudad].filter(Boolean).join(', ')}. Gracias.`)}`}>
+                          <Icono n="chat" s={14} />Avisar a quien recibe</a>)}
                       {maestro && <button className="btn icono" title="Quitar esta entrega" onClick={() => quitarEntrega(i)}><Icono n="papelera" s={15} /></button>}
                     </div>
                     <div className="form">
@@ -2379,6 +2390,134 @@ function Tablero({ cots, listas, abrir, cambiarEstado, frio, repetidas, maestro 
   );
 }
 
+/* ---------- Excel de cualquier lista (lo que se ve en pantalla, con los filtros) ---------- */
+function descargarTabla(filas, cols, hoja, nombre) {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, hojaDesdeObjetos(filas, cols), hoja);
+  descargar(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), nombre);
+}
+const COLS_LISTA_COT = [
+  { k: 'id', h: 'ID', w: 13 }, { k: 'fecha', h: 'Fecha', w: 12, t: 'fecha' }, { k: 'cliente', h: 'Cliente / Empresa', w: 28 }, { k: 'contacto', h: 'Contacto', w: 20 },
+  { k: 'documento', h: 'Cédula / NIT', w: 14 }, { k: 'telefono', h: 'Teléfono', w: 14 }, { k: 'asesora', h: 'Asesor(a)', w: 18 }, { k: 'sede', h: 'Sede de la venta', w: 26 },
+  { k: 'tipo', h: 'Tipo', w: 22 }, { k: 'productos', h: 'Productos', w: 30 }, { k: 'cantidad', h: 'Cantidad', w: 10, t: 'num' }, { k: 'total', h: 'Total cotizado', w: 15, t: 'num', plata: true },
+  { k: 'estado', h: 'Estado', w: 14 }, { k: 'proximo', h: 'Próximo contacto', w: 14, t: 'fecha' }, { k: 'valorFactura', h: 'Valor factura', w: 15, t: 'num', plata: true }, { k: 'respuesta', h: 'Respuesta del cliente', w: 30 },
+];
+const filaListaCot = (c, sedes) => ({ ...c, sede: sedeTexto(c.sede, sedes), tipo: tipoDe(c), productos: itemsDe(c).map(it => it.desc).filter(Boolean).join(', '), cantidad: cantidadDe(c), total: totalDe(c), valorFactura: esGanada(c) ? c.valorFactura : null });
+
+/* ---------- Ruta del día: lo que se les pasa a las personas que entregan ---------- */
+const COLS_RUTA = [
+  { k: 'orden', h: '#', w: 4 }, { k: 'hora', h: 'Hora', w: 8 }, { k: 'cliente', h: 'Cliente', w: 26 }, { k: 'direccion', h: 'Dirección', w: 30 }, { k: 'barrio', h: 'Barrio', w: 16 },
+  { k: 'ciudad', h: 'Ciudad', w: 12 }, { k: 'recibe', h: 'Recibe', w: 20 }, { k: 'telRecibe', h: 'Teléfono', w: 14 }, { k: 'cantidad', h: 'Cantidad', w: 9, t: 'num' },
+  { k: 'productos', h: 'Productos', w: 28 }, { k: 'armado', h: 'Se arma en', w: 18 }, { k: 'cobrar', h: 'Cobrar', w: 14, t: 'num', plata: true }, { k: 'notas', h: 'Observaciones', w: 30 }, { k: 'id', h: 'Cotización', w: 13 },
+];
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const fDia = iso => (iso ? DIAS[new Date(iso + 'T00:00:00').getDay()] + ' ' + fFecha(iso) : '');
+const hora12 = h => { if (!h) return ''; const [H, M] = h.split(':').map(Number); return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'a. m.' : 'p. m.'}`; };
+// Lo que hay que cobrar en la entrega: todo si el pago está pendiente; el saldo si fue abono (solo en la primera entrega)
+function porCobrar(c, dp, n) {
+  if (n > 1) return null;
+  if (dp.pago === 'Pendiente pago') return c.valorFactura || null;
+  if (dp.pago === 'Abono') return Math.max(0, (c.valorFactura || 0) - (dp.abono || 0)) || null;
+  return null;
+}
+// Entregas pendientes de un día, ordenadas por hora
+function entregasDelDia(cots, fecha, sedes) {
+  const out = [];
+  cots.filter(c => c.estado === 'Por despachar').forEach(c => {
+    const dp = despachoDe(c);
+    dp.entregas.forEach((e, i) => {
+      if (e.fecha !== fecha || e.entregada) return;
+      out.push({ k: c.id + '-' + i, id: c.id, cliente: c.cliente, hora: e.hora || '', direccion: e.direccion, barrio: e.barrio, ciudad: e.ciudad,
+        recibe: e.recibe || c.contacto, telRecibe: e.telRecibe || c.telefono, cantidad: e.cantidad, productos: itemsDe(c).map(it => it.desc).filter(Boolean).join(', '),
+        armado: armadoTexto(dp, sedes), cobrar: porCobrar(c, dp, i + 1), notas: dp.notas, parte: dp.entregas.length > 1 ? `entrega ${i + 1} de ${dp.entregas.length}` : '' });
+    });
+  });
+  return out.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.cliente.localeCompare(b.cliente)).map((x, i) => ({ ...x, orden: i + 1 }));
+}
+// Mensaje de la ruta. negrita = true para WhatsApp (*texto*)
+function mensajeRuta(fecha, lista, negrita) {
+  const b = t => (negrita ? `*${t}*` : t);
+  const und = lista.reduce((s, x) => s + (x.cantidad || 0), 0);
+  const lineas = [b(`Ruta de entregas – ${fDia(fecha)}`), `${lista.length} entrega${lista.length === 1 ? '' : 's'}${und ? ` · ${und} unidades` : ''}`, ''];
+  lista.forEach(x => {
+    lineas.push(b(`${x.orden}. ${x.hora ? hora12(x.hora) : 'Sin hora'} – ${x.cliente}`) + (x.parte ? ` (${x.parte})` : ''));
+    lineas.push(`Dirección: ${[x.direccion, x.barrio && 'barrio ' + x.barrio, x.ciudad].filter(Boolean).join(', ') || 'sin dirección'}`);
+    if (x.recibe || x.telRecibe) lineas.push(`Recibe: ${[x.recibe, x.telRecibe].filter(Boolean).join(' – ')}`);
+    if (x.cantidad || x.productos) lineas.push(`Lleva: ${[x.cantidad ? x.cantidad + ' und.' : '', x.productos].filter(Boolean).join(' · ')}`);
+    if (x.armado) lineas.push(`Se arma en: ${x.armado}`);
+    if (x.cobrar) lineas.push(b(`Cobrar: ${plata(x.cobrar)}`));
+    if (x.notas) lineas.push(`Nota: ${x.notas}`);
+    lineas.push(`Ref: ${x.id}`, '');
+  });
+  return lineas.join('\n').trim();
+}
+
+function RutaDelDia({ cots, listas }) {
+  const hoy = hoyISO();
+  // Por defecto: hoy si hay entregas; si no, el próximo día que tenga
+  const fechas = useMemo(() => [...new Set(cots.filter(c => c.estado === 'Por despachar').flatMap(c => despachoDe(c).entregas.filter(e => !e.entregada && e.fecha).map(e => e.fecha)))].sort(), [cots]);
+  const [fecha, setFecha] = useState(() => (fechas.includes(hoy) ? hoy : fechas.find(f => f > hoy) || hoy));
+  const lista = useMemo(() => entregasDelDia(cots, fecha, listas.Sedes), [cots, fecha, listas.Sedes]);
+  const [quitadas, setQuitadas] = useState(new Set());   // entregas que no van en este envío
+  useEffect(() => setQuitadas(new Set()), [fecha]);
+  const elegidas = lista.filter(x => !quitadas.has(x.k)).map((x, i) => ({ ...x, orden: i + 1 }));
+  const [para, setPara] = useState(() => recordar.get('correoRuta'));
+  const [copiado, setCopiado] = useState(false);
+  const texto = mensajeRuta(fecha, elegidas, false);
+  const nombreArchivo = `RUTA_ENTREGAS_${fecha}.xlsx`;
+
+  const excel = () => descargarTabla(elegidas, COLS_RUTA, 'Ruta', nombreArchivo);
+  const whatsapp = () => window.open('https://wa.me/?text=' + encodeURIComponent(mensajeRuta(fecha, elegidas, true)), '_blank', 'noopener');
+  const correo = () => {
+    recordar.set('correoRuta', para);
+    const cuerpo = texto + '\n\n(El Excel de la ruta va adjunto: ' + nombreArchivo + ')';
+    window.location.href = `mailto:${encodeURIComponent(para || '')}?subject=${encodeURIComponent('Ruta de entregas ' + fDia(fecha))}&body=${encodeURIComponent(cuerpo)}`;
+  };
+  const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch {} };
+  const hayAlgo = elegidas.length > 0;
+
+  return (
+    <div className="card ruta">
+      <div className="fila" style={{ marginBottom: 10 }}>
+        <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Icono n="camion" />Ruta del día</h2>
+        <input type="date" className="inp" value={fecha} onChange={e => setFecha(e.target.value || hoy)} />
+        <button className="btn peq" onClick={() => setFecha(hoy)}>Hoy</button>
+        <button className="btn peq" onClick={() => setFecha(sumarDias(hoy, 1))}>Mañana</button>
+        <span className="muted" style={{ fontSize: 13 }}>{fDia(fecha)} · {elegidas.length} entrega{elegidas.length === 1 ? '' : 's'} por hora</span>
+        <span style={{ flex: 1 }} />
+        {fechas.filter(f => f !== fecha && f >= hoy).slice(0, 4).map(f => <button key={f} className="btn peq" onClick={() => setFecha(f)}>{fFecha(f).slice(0, 5)}</button>)}
+      </div>
+      {lista.length === 0
+        ? <div className="muted" style={{ fontSize: 14, padding: '8px 0' }}>No hay entregas pendientes para este día. Las entregas se programan en la ficha de cada cotización (paso 6, Despacho).</div>
+        : <>
+          <div className="ruta-lista">
+            {lista.map(x => {
+              const fuera = quitadas.has(x.k);
+              return (
+                <label key={x.k} className={'ruta-item' + (fuera ? ' fuera' : '')}>
+                  <input type="checkbox" checked={!fuera} onChange={() => setQuitadas(q => { const n = new Set(q); n.has(x.k) ? n.delete(x.k) : n.add(x.k); return n; })} />
+                  <b className="ruta-hora">{x.hora ? hora12(x.hora) : 'Sin hora'}</b>
+                  <span style={{ flex: 1, minWidth: 0 }}><b>{x.cliente}</b>{x.parte && <span className="muted"> · {x.parte}</span>}
+                    <span className="muted" style={{ display: 'block', fontSize: 12 }}>{[x.direccion, x.barrio, x.ciudad].filter(Boolean).join(', ') || 'Sin dirección'} · {x.cantidad ?? '?'} und.{x.recibe ? ' · recibe ' + x.recibe : ''}</span></span>
+                  {x.cobrar ? <span className="pago pend">Cobrar {plata(x.cobrar)}</span> : null}
+                  {!x.direccion && <span className="pago no">Falta dirección</span>}
+                </label>
+              );
+            })}
+          </div>
+          <div className="fila" style={{ marginTop: 12 }}>
+            <button className="btn lima" onClick={excel} disabled={!hayAlgo}><Icono n="bajar" s={16} />Excel de la ruta</button>
+            <button className="btn" onClick={whatsapp} disabled={!hayAlgo}><Icono n="chat" s={16} />Enviar por WhatsApp</button>
+            <input className="inp" style={{ width: 230 }} placeholder="Correo de quien entrega" value={para} onChange={e => setPara(e.target.value)} />
+            <button className="btn" onClick={correo} disabled={!hayAlgo}><Icono n="archivo" s={16} />Crear correo</button>
+            <button className="btn" onClick={copiar} disabled={!hayAlgo}><Icono n="copia" s={16} />{copiado ? 'Copiado ✓' : 'Copiar mensaje'}</button>
+          </div>
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>El correo se abre ya escrito en su programa de correo: solo agregue el Excel (u otros adjuntos) y envíe. WhatsApp abre el mensaje listo para escoger a quién mandarlo.</div>
+        </>}
+    </div>
+  );
+}
+
 /* =====================================================================
    9b2. PESTAÑA DESPACHOS (perfil Maestro) – las ganadas por entregar
    Una fila por entrega, ordenadas por fecha. Las que no tienen entregas
@@ -2418,6 +2557,7 @@ function Despachos({ cots, listas, abrir }) {
         <Kpi ico="pausa" lbl="Sin programar" val={sinProgramar} sub="Ganadas sin fecha de entrega" />
         <Kpi ico="plata" lbl="Pago sin confirmar" val={sinPago.length} color={sinPago.length ? 'var(--ambar)' : undefined} sub={plata(sinPago.reduce((s, c) => s + saldo(c), 0)) + ' por cobrar'} />
       </div>
+      <RutaDelDia cots={cots} listas={listas} />
       <div className="card">
         <div className="fila" style={{ marginBottom: 12 }}>
           <div className="seg" style={{ width: 360 }}>
@@ -2431,6 +2571,12 @@ function Despachos({ cots, listas, abrir }) {
           </select>
           <span style={{ flex: 1 }} />
           <span className="muted" style={{ fontSize: 13 }}>Clic en una fila para llenar el despacho</span>
+          <button className="btn peq" onClick={() => descargarTabla(filas.map(({ c, dp, e, n }) => {
+            const s = buscarSede(c.sede, listas.Sedes);
+            return { idCot: c.id, estado: c.estado, cliente: c.cliente, documento: c.documento, telefono: c.telefono, co: s ? s.codigo : '', sede: s ? s.nombre : c.sede, armado: armadoTexto(dp, listas.Sedes),
+              factura: dp.factura, pago: dp.pago, abono: dp.pago === 'Abono' ? dp.abono : null, valorFactura: c.valorFactura,
+              ...(e ? { entrega: `${n} de ${dp.entregas.length}`, cantidad: e.cantidad, fecha: e.fecha, hora: e.hora, ciudad: e.ciudad, direccion: e.direccion, barrio: e.barrio, recibe: e.recibe, telRecibe: e.telRecibe, entregada: e.entregada ? 'Sí' : 'No' } : { entrega: 'Sin programar' }) };
+          }), COLS_DESP, 'Despachos', `DESPACHOS_${hoyISO()}.xlsx`)}><Icono n="bajar" s={14} />Excel de esta lista</button>
         </div>
         <div className="tabla-wrap">
           <table>

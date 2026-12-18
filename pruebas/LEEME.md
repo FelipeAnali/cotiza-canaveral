@@ -16,4 +16,5 @@ EXCEL_COTIZACIONES=/ruta/COTIZACIONES_PENDIENTES.xlsx node pruebas/parte1.js   #
 node pruebas/parte2.js     # perfiles (Cotizaciones / Maestro con clave), despachos, entregas, pago, POS/Estándar, Excel
 node pruebas/combo.js      # listas desplegables de sede, código y asesora
 node pruebas/datos-raros.js # datos con formato raro: ninguna pantalla debe caerse
+node pruebas/ruta.js       # ruta del día: orden por hora, Excel, WhatsApp, mensaje del correo
 ```
