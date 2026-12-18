@@ -2482,7 +2482,9 @@ function RutaDelDia({ cots, listas }) {
     try { navigator.clipboard.writeText(cuerpo); } catch {}
     let url;
     if (app === 'gmail') url = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${e(asunto)}&body=${e(cuerpo)}`;
-    else if (app === 'outlook') url = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
+    // Outlook de empresa: la forma "owa" sobrevive mejor al inicio de sesión y a los cambios de dirección de Microsoft
+    else if (app === 'outlook') url = `https://outlook.office.com/owa/?path=/mail/action/compose&to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
+    else if (app === 'outlook2') url = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
     else if (app === 'hotmail') url = `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
     if (url) window.open(url, '_blank', 'noopener');
     else {
@@ -2490,7 +2492,7 @@ function RutaDelDia({ cots, listas }) {
       const corto = cuerpo.length > 1500 ? cuerpo.slice(0, 1400) + '\n\n[El mensaje completo quedó copiado: péguelo aquí con Ctrl+V]' : cuerpo;
       window.location.href = `mailto:${to}?subject=${e(asunto)}&body=${e(corto)}`;
     }
-    setAvisoCorreo('Se descargó ' + nombreArchivo + ' para adjuntarlo, y el mensaje quedó copiado (Ctrl+V) por si el correo no se abre.');
+    setAvisoCorreo('Se descargó ' + nombreArchivo + ' para adjuntarlo, y el mensaje quedó copiado. Si el correo no aparece escrito, dele "Nuevo correo" y pegue con Ctrl+V.');
   };
   const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch {} };
   const hayAlgo = elegidas.length > 0;
@@ -2530,6 +2532,7 @@ function RutaDelDia({ cots, listas }) {
             <input className="inp" style={{ width: 230 }} placeholder="Correo de quien entrega" value={para} onChange={e => setPara(e.target.value)} />
             <select className="inp" style={{ width: 'auto' }} value={app} onChange={e => { setApp(e.target.value); recordar.set('correoApp', e.target.value); }} title="Dónde abrir el correo">
               <option value="outlook">Outlook (correo de la empresa)</option>
+              <option value="outlook2">Outlook empresa (otra forma, si la primera no abre)</option>
               <option value="gmail">Gmail</option>
               <option value="hotmail">Hotmail / Outlook personal</option>
               <option value="pc">Programa de correo del PC</option>

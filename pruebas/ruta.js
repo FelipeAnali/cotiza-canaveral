@@ -38,7 +38,7 @@ const manana = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   await pop.close().catch(() => {});
   // Correo: escribe destinatario, escoge Gmail; descarga el Excel y abre la pestaña con todo escrito
   await ruta.getByPlaceholder('Correo de quien entrega').fill('reparto@ejemplo.com');
-  for (const [app, dom] of [['gmail', 'mail.google.com'], ['outlook', 'outlook.office.com']]) {
+  for (const [app, dom] of [['gmail', 'mail.google.com'], ['outlook', 'outlook.office.com/owa/?path=/mail/action/compose'], ['outlook2', 'outlook.office.com/mail/deeplink/compose']]) {
     await ruta.locator('select').selectOption(app);
     // (Outlook/Gmail no cargan en el entorno de prueba: se revisa la dirección que el botón abre)
     await page.evaluate(() => { window.__abierta = ''; window.open = u => { window.__abierta = u; return null; }; });
