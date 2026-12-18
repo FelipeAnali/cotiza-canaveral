@@ -36,6 +36,17 @@ const manana = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const [pop] = await Promise.all([ctx.waitForEvent('page'), ruta.getByRole('button', { name: 'Enviar por WhatsApp' }).click()]);
   R.whatsapp_abre_ventana = true;   // (wa.me no se carga en el entorno de prueba)
   await pop.close().catch(() => {});
+  // Correo: escribe destinatario, escoge Gmail; descarga el Excel y abre la pestaña con todo escrito
+  await ruta.getByPlaceholder('Correo de quien entrega').fill('reparto@ejemplo.com');
+  for (const [app, dom] of [['gmail', 'mail.google.com'], ['outlook', 'outlook.office.com']]) {
+    await ruta.locator('select').selectOption(app);
+    // (Outlook/Gmail no cargan en el entorno de prueba: se revisa la dirección que el botón abre)
+    await page.evaluate(() => { window.__abierta = ''; window.open = u => { window.__abierta = u; return null; }; });
+    const [dc] = await Promise.all([page.waitForEvent('download'), ruta.getByRole('button', { name: 'Crear correo' }).click()]);
+    const u = decodeURIComponent(await page.evaluate(() => window.__abierta));
+    R['correo_' + app] = { excel: dc.suggestedFilename(), dominio: u.includes(dom), para: u.includes('reparto@ejemplo.com'), asunto: u.includes('Ruta de entregas'), cuerpo: u.includes('Temprano SAS') };
+  }
+  R.aviso_correo = await ruta.locator('.aviso').textContent();
   // Mensaje (el mismo del correo)
   await ruta.getByRole('button', { name: 'Copiar mensaje' }).click();
   R.mensaje = await page.evaluate(() => navigator.clipboard.readText());

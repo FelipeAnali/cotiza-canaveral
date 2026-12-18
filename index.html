@@ -2463,6 +2463,8 @@ function RutaDelDia({ cots, listas }) {
   const elegidas = lista.filter(x => !quitadas.has(x.k)).map((x, i) => ({ ...x, orden: i + 1 }));
   const [para, setPara] = useState(() => recordar.get('correoRuta'));
   const [copiado, setCopiado] = useState(false);
+  const [app, setApp] = useState(() => recordar.get('correoApp') || 'outlook');
+  const [avisoCorreo, setAvisoCorreo] = useState('');
   const texto = mensajeRuta(fecha, elegidas, false);
   const nombreArchivo = `RUTA_ENTREGAS_${fecha}.xlsx`;
 
@@ -2470,8 +2472,25 @@ function RutaDelDia({ cots, listas }) {
   const whatsapp = () => window.open('https://wa.me/?text=' + encodeURIComponent(mensajeRuta(fecha, elegidas, true)), '_blank', 'noopener');
   const correo = () => {
     recordar.set('correoRuta', para);
+    recordar.set('correoApp', app);
+    const asunto = 'Ruta de entregas ' + fDia(fecha);
     const cuerpo = texto + '\n\n(El Excel de la ruta va adjunto: ' + nombreArchivo + ')';
-    window.location.href = `mailto:${encodeURIComponent(para || '')}?subject=${encodeURIComponent('Ruta de entregas ' + fDia(fecha))}&body=${encodeURIComponent(cuerpo)}`;
+    const e = encodeURIComponent, to = e((para || '').trim());
+    // El Excel se descarga de una vez para tenerlo listo para adjuntar,
+    // y el mensaje queda copiado por si el correo no abre.
+    excel();
+    try { navigator.clipboard.writeText(cuerpo); } catch {}
+    let url;
+    if (app === 'gmail') url = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${e(asunto)}&body=${e(cuerpo)}`;
+    else if (app === 'outlook') url = `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
+    else if (app === 'hotmail') url = `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${e(asunto)}&body=${e(cuerpo)}`;
+    if (url) window.open(url, '_blank', 'noopener');
+    else {
+      // Programa del PC: los mensajes muy largos no caben en un enlace de correo
+      const corto = cuerpo.length > 1500 ? cuerpo.slice(0, 1400) + '\n\n[El mensaje completo quedó copiado: péguelo aquí con Ctrl+V]' : cuerpo;
+      window.location.href = `mailto:${to}?subject=${e(asunto)}&body=${e(corto)}`;
+    }
+    setAvisoCorreo('Se descargó ' + nombreArchivo + ' para adjuntarlo, y el mensaje quedó copiado (Ctrl+V) por si el correo no se abre.');
   };
   const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch {} };
   const hayAlgo = elegidas.length > 0;
@@ -2509,10 +2528,17 @@ function RutaDelDia({ cots, listas }) {
             <button className="btn lima" onClick={excel} disabled={!hayAlgo}><Icono n="bajar" s={16} />Excel de la ruta</button>
             <button className="btn" onClick={whatsapp} disabled={!hayAlgo}><Icono n="chat" s={16} />Enviar por WhatsApp</button>
             <input className="inp" style={{ width: 230 }} placeholder="Correo de quien entrega" value={para} onChange={e => setPara(e.target.value)} />
+            <select className="inp" style={{ width: 'auto' }} value={app} onChange={e => { setApp(e.target.value); recordar.set('correoApp', e.target.value); }} title="Dónde abrir el correo">
+              <option value="outlook">Outlook (correo de la empresa)</option>
+              <option value="gmail">Gmail</option>
+              <option value="hotmail">Hotmail / Outlook personal</option>
+              <option value="pc">Programa de correo del PC</option>
+            </select>
             <button className="btn" onClick={correo} disabled={!hayAlgo}><Icono n="archivo" s={16} />Crear correo</button>
             <button className="btn" onClick={copiar} disabled={!hayAlgo}><Icono n="copia" s={16} />{copiado ? 'Copiado ✓' : 'Copiar mensaje'}</button>
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>El correo se abre ya escrito en su programa de correo: solo agregue el Excel (u otros adjuntos) y envíe. WhatsApp abre el mensaje listo para escoger a quién mandarlo.</div>
+          {avisoCorreo && <div className="aviso" style={{ marginTop: 10, fontSize: 13 }}>{avisoCorreo}</div>}
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>"Crear correo" descarga el Excel y abre el correo ya escrito en una pestaña nueva (Outlook o Gmail, el que escoja): solo arrastre el Excel descargado al correo y envíe. WhatsApp abre el mensaje listo para escoger a quién mandarlo.</div>
         </>}
     </div>
   );
