@@ -530,6 +530,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* fieldset que bloquea los campos (solo lectura) sin cambiar el diseño */
   .bloque{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
   .bloque.plano{display:block}
+  .modal-cuerpo{position:relative}
+  .pasos-nav{position:sticky;top:-4px;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:8px 0;margin:0 0 -10px;background:var(--bg)}
+  .paso-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--sep);background:#fff;border-radius:20px;padding:4px 12px 4px 4px;font-size:13px;font-weight:600;color:var(--texto);cursor:pointer}
+  .paso-chip:hover{border-color:var(--forest)}
+  .paso-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(118,118,128,.14);font-size:12px}
+  .paso-chip.ok .paso-n{background:var(--forest);color:#fff}
+  .dato-fijo{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 4px;font-size:15px;font-weight:600;color:var(--texto)}
   .entrega{border:1px solid var(--sep);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fafcf9}
   .entrega.lista-ok{background:#f1faea;border-color:#cfe5c5}
   .entrega-cab{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:600}
@@ -1933,10 +1940,10 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
     if (!puedePasar(estadoInicial, d.estado, maestro)) return setError(d.estado === 'Entregada' ? 'Marcar como entregada lo hace despachos (perfil Maestro).' : 'Los estados solo avanzan: no se puede volver a ' + d.estado + '.');
     if (esGanada(d) && !d.valorFactura) return setError('Si la cotización se ganó, escriba el valor de la factura.');
     // Confirmadas: se necesitan nombre con apellido y cédula o NIT
-    if (esGanada(d) && palabrasDe(d.contacto || d.cliente).length < 2) return setError('Cotización confirmada: escriba nombre y apellido del cliente (campo Contacto).');
-    if (esGanada(d) && String(d.documento || '').replace(/\D/g, '').length < 5) return setError('Cotización confirmada: escriba la cédula o el NIT.');
+    if (esGanada(d) && palabrasDe(d.contacto || d.cliente).length < 2) { irA(1); return setError('Venta confirmada: escriba nombre y apellido del cliente en Contacto (paso 1).'); }
+    if (esGanada(d) && String(d.documento || '').replace(/\D/g, '').length < 5) { irA(1); return setError('Venta confirmada: escriba la cédula o el NIT (paso 1).'); }
     if (esGanada(d) && dp.pago === 'Abono' && !(dp.abono > 0)) return setError('Escriba el valor abonado.');
-    if (esGanada(d) && dp.armado === 'Sede' && !dp.armadoSede) return setError('Escoja en qué sede se arma.');
+    if (esGanada(d) && dp.armado === 'Sede' && !dp.armadoSede) { irA(6); return setError('Escoja en qué sede se arma.'); }
     if (d.estado === 'Perdida' && !d.motivo) return setError('Si se perdió, escoja el motivo.');
     // Nueva cotización de un cliente que ya tiene otra (mismo teléfono, correo o nombre completo): pedir confirmación
     const segura = parecidas.find(x => x.p.nivel === 'alto');
@@ -1989,6 +1996,25 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
   // Si la cotización tiene una sede escrita a mano que no está en la lista, se muestra igual
   const sedeSuelta = d.sede && !buscarSede(d.sede, listas.Sedes) ? d.sede : null;
 
+  // Pasos de la ficha (en orden) y cuáles ya están completos
+  const cuerpo = useRef(null);
+  const irA = n => { const el = cuerpo.current && cuerpo.current.querySelector('#paso-' + n); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const pasos = [
+    { n: 1, t: 'Cliente', ok: !!(d.cliente || '').trim() && (!esGanada(d) || (palabrasDe(d.contacto || d.cliente).length >= 2 && String(d.documento || '').replace(/\D/g, '').length >= 5)) },
+    { n: 2, t: 'Cotización', ok: !!d.sede && !!d.fecha },
+    { n: 3, t: 'Productos', ok: !errorProductos() },
+    { n: 4, t: 'Seguimiento', ok: !esAbierta(d) || bit.length > 0 },
+    ...(!esNueva && !esAbierta(d) ? [{ n: 5, t: esGanada(d) ? 'Venta' : 'Pérdida', ok: esGanada(d) ? !!d.valorFactura : !!d.motivo }] : []),
+    ...(esGanada(d) ? [{ n: 6, t: 'Despacho', ok: !!dp.armado && !!dp.pago && dp.entregas.length > 0 }] : []),
+  ];
+  // Al abrir: va al paso en que está la cotización (seguimiento, venta o despacho)
+  useEffect(() => {
+    if (esNueva) return;
+    const n = esGanada(cot) || accionInicial === 'acepto' ? (maestro && esGanada(cot) ? 6 : 5) : cot.estado === 'Perdida' || accionInicial === 'nointeresa' ? 5 : 4;
+    const t = setTimeout(() => { const el = cuerpo.current && cuerpo.current.querySelector('#paso-' + n); if (el) cuerpo.current.scrollTop = el.offsetTop - 60; }, 60);
+    return () => clearTimeout(t);
+  }, []);
+
   return (
     <div className="fondo" onMouseDown={e => e.target === e.currentTarget && onCerrar()}>
       <div className="modal ancha">
@@ -2001,28 +2027,185 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
           <button className="btn icono" onClick={onCerrar} title="Cerrar"><Icono n="cerrar" s={16} /></button>
         </div>
 
-        <div className="modal-cuerpo">
+        <div className="modal-cuerpo" ref={cuerpo}>
+          <div className="pasos-nav">
+            {pasos.map(p => (
+              <button key={p.n} type="button" className={'paso-chip' + (p.ok ? ' ok' : '')} onClick={() => irA(p.n)}>
+                <span className="paso-n">{p.ok ? <Icono n="ok" s={13} /> : p.n}</span>{p.t}
+              </button>
+            ))}
+          </div>
           {soloLectura && <div className="aviso" style={{ margin: 0 }}><Icono n="candado" s={16} />Cotización cerrada: solo despachos (perfil Maestro) la puede cambiar. Puede agregar notas al seguimiento.</div>}
           <fieldset className="bloque" disabled={soloLectura}>
+          {/* Pasos en orden: 1 Cliente → 2 Cotización → 3 Productos → 4 Seguimiento → 5 Venta → 6 Despacho */}
+          {/* --- Datos del cliente --- */}
+          <section id="paso-1">
+            <h3>1. Cliente</h3>
+            <div className="form">
+              <label className="campo">Cliente / Empresa *<input value={d.cliente || ''} onChange={e => set('cliente', e.target.value)} autoFocus={esNueva} /></label>
+              <label className="campo">{esGanada(d) ? 'Contacto: nombre y apellido *' : 'Contacto'}<input value={d.contacto || ''} onChange={e => set('contacto', e.target.value)} placeholder={esGanada(d) ? 'Gabriela Ruiz Pérez' : 'Con quién se habla'} /></label>
+              <label className="campo">Teléfono (ayuda a no repetir)<input value={d.telefono || ''} onChange={e => set('telefono', e.target.value)} inputMode="tel" placeholder="300 123 4567" /></label>
+              <label className="campo">Correo<input value={d.correo || ''} onChange={e => set('correo', e.target.value)} type="email" /></label>
+              <label className="campo">Cédula / NIT {esGanada(d) ? '*' : '(al confirmar)'}<input value={d.documento || ''} onChange={e => set('documento', e.target.value)} placeholder="Obligatorio si se confirma" /></label>
+            </div>
+            {/* Posibles cotizaciones del mismo cliente hechas por otra asesora (o por la misma) */}
+            {parecidas.length > 0 && (
+              <div className="parecidas">
+                <div className="fila" style={{ marginBottom: 6 }}>
+                  <Icono n="copia" s={16} /><b>¿Ya se le está cotizando a este cliente?</b>
+                  <span className="muted">{parecidas.length} parecida{parecidas.length > 1 ? 's' : ''}</span>
+                </div>
+                {parecidas.slice(0, 5).map(({ o, p }) => (
+                  <div key={o.id} className="parecida">
+                    <span className={'nivel ' + p.nivel}>{p.motivo}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <b>{o.cliente}</b>{o.contacto ? ' · ' + o.contacto : ''}{o.telefono ? ' · ' + o.telefono : ''}
+                      <div className="muted" style={{ fontSize: 12 }}>{o.id} · {o.asesora || 'Sin asesora'} · {fFecha(o.fecha)} · {plata(totalDe(o))}</div>
+                    </div>
+                    <Badge estado={o.estado} />
+                    <button className="btn peq" onClick={() => onAbrirOtra(o.id)}>Ver</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* --- Datos de la cotización --- */}
+          <section id="paso-2">
+            <h3>2. Cotización</h3>
+            <div className="form">
+              <label className="campo">Asesor(a)
+                <Combo value={d.asesora || ''} onChange={v => set('asesora', v)} opciones={opcionesAsesora} vacio="Asesora nueva: se agrega al guardar" />
+              </label>
+              {/* Sede: código y nombre por separado; al escribir uno se llena el otro */}
+              <label className="campo">Código sede
+                <Combo value={codTxt} onChange={v => elegirSede('cod', v)} placeholder="Ej: 006" inputMode="numeric" vacio="No hay sede con ese código"
+                  opciones={opcionesCodigo} />
+              </label>
+              <label className="campo">Sede a la que se carga la venta{listas.Sedes.length ? ' *' : ''}
+                <Combo value={nomTxt} onChange={v => elegirSede('nom', v)} placeholder="Escriba o escoja la sede" vacio="No hay sedes con ese nombre"
+                  opciones={opcionesNombre} />
+                {(codTxt || nomTxt) && !d.sede && <span style={{ color: 'var(--rojo)', fontSize: 12 }}>No está en la lista de sedes (se agrega en Ajustes).</span>}
+                {sedeSuelta && <span className="muted" style={{ fontSize: 12 }}>Sede escrita antes a mano: escoja la de la lista.</span>}
+              </label>
+              <label className="campo">Fecha cotización<input type="date" value={d.fecha || ''} onChange={e => set('fecha', e.target.value || null)} /></label>
+            </div>
+          </section>
+
+          {/* --- Productos: uno o varios --- */}
+          <section id="paso-3">
+            <h3>3. Productos</h3>
+            <div className="productos">
+              {d.items.map((it, i) => (
+                <div className="producto" key={i}>
+                  <label className="campo">Tipo *
+                    <select value={it.tipo || ''} onChange={e => setItem(i, 'tipo', e.target.value)}>
+                      <option value="">Escoger…</option>{TIPOS.map(t => <option key={t}>{t}</option>)}
+                    </select>
+                  </label>
+                  <label className="campo">Producto / descripción
+                    <input value={it.desc || ''} onChange={e => setItem(i, 'desc', e.target.value)} placeholder={esMercancia(it.tipo) ? 'Ej: mercado, licores…' : 'Ej: Farolito, Ancheta navideña #3'} />
+                  </label>
+                  {esMercancia(it.tipo)
+                    ? <label className="campo doble">Valor total *<input type="number" min="0" value={it.valorTotal ?? ''} onChange={numItem(i, 'valorTotal')} /></label>
+                    : <>
+                        <label className="campo">Cantidad *<input type="number" min="0" value={it.cantidad ?? ''} onChange={numItem(i, 'cantidad')} /></label>
+                        <label className="campo">Valor unitario *<input type="number" min="0" value={it.valorUnit ?? ''} onChange={numItem(i, 'valorUnit')} /></label>
+                      </>}
+                  <div className="campo">Total<div className="total-box">{plata(totalItem(it))}</div></div>
+                  {d.items.length > 1
+                    ? <button className="btn icono" title="Quitar este producto" onClick={() => quitarItem(i)}><Icono n="papelera" s={15} /></button>
+                    : <span />}
+                </div>
+              ))}
+            </div>
+            <div className="fila" style={{ justifyContent: 'space-between', marginTop: 12 }}>
+              <button className="btn peq" onClick={agregarItem}><Icono n="mas" s={14} />Agregar producto</button>
+              <span className="fila">Total cotizado <span className="total-box">{plata(total)}</span></span>
+            </div>
+          </section>
+
+          {/* --- Estado y seguimiento --- */}
+          <section id="paso-4">
+            <h3>4. Seguimiento</h3>
+            {!esNueva && abierta && <><div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>¿Qué pasó con el cliente? Un clic deja anotado el seguimiento.</div><div style={{ marginBottom: 14 }}><Rapidas grande onAccion={accion} /></div></>}
+            <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>Estado</div>
+            {esNueva
+              ? <div className="muted" style={{ marginBottom: 12, fontSize: 14 }}>La cotización nueva queda en <Badge estado="Pendiente" />. El estado avanza cuando se registra lo que dice el cliente.</div>
+              : <div className="seg" style={{ marginBottom: 12 }}>
+                  {ESTADOS.filter(e => maestro || e !== 'Entregada' || d.estado === 'Entregada').map(e => (
+                    <button key={e} className={d.estado === e ? 'on' : ''} disabled={!puedePasar(estadoInicial, e, maestro)}
+                      title={puedePasar(estadoInicial, e, maestro) ? '' : e === 'Entregada' ? 'Lo marca despachos (perfil Maestro)' : 'Los estados solo avanzan'} onClick={() => set('estado', e)}>{e}</button>
+                  ))}
+                </div>}
+            {maestro && !esNueva && ORDEN_ESTADO[d.estado] < ORDEN_ESTADO[estadoInicial] && <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>Perfil Maestro: está devolviendo el estado de {estadoInicial} a {d.estado}.</div>}
+            <div className="form">
+              {esAbierta(d) &&
+                <label className="campo">Próximo contacto
+                  <input type="date" value={d.proximo || ''} onChange={e => set('proximo', e.target.value || null)} />
+                  <span className="fila atajos">
+                    <button className="btn peq" onClick={() => atajo(1)}>Mañana</button>
+                    <button className="btn peq" onClick={() => atajo(3)}>+3 días</button>
+                    <button className="btn peq" onClick={() => atajo(7)}>+1 semana</button>
+                  </span>
+                </label>}
+              <label className="campo" style={{ gridColumn: 'span 2' }}>Respuesta del cliente (última)
+                <input value={d.respuesta || ''} onChange={e => set('respuesta', e.target.value)} />
+              </label>
+              <label className="campo" style={{ gridColumn: '1 / -1' }}>Observaciones
+                <textarea rows="2" value={d.obs || ''} onChange={e => set('obs', e.target.value)} />
+              </label>
+            </div>
+          </section>
+          </fieldset>
+
+          {/* --- Bitácora de seguimiento --- */}
+          <section>
+            <h3>4. Seguimiento: notas ({bit.length})</h3>
+            <div className="card" style={{ background: '#fafcf9', marginBottom: 10 }}>
+              <div className="form" style={{ gridTemplateColumns: '140px 130px 1fr 150px auto', alignItems: 'end' }}>
+                <label className="campo">Fecha<input type="date" value={nota.fecha} onChange={e => setNota({ ...nota, fecha: e.target.value })} /></label>
+                <label className="campo">Medio
+                  <select value={nota.medio} onChange={e => setNota({ ...nota, medio: e.target.value })}>
+                    {listas.Medios.map(m => <option key={m}>{m}</option>)}
+                  </select>
+                </label>
+                <label className="campo">¿Qué dijo el cliente?
+                  <input value={nota.comentario} onChange={e => setNota({ ...nota, comentario: e.target.value })}
+                    onKeyDown={e => e.key === 'Enter' && agregarNota()} placeholder="Ej: confirma el viernes" />
+                </label>
+                <label className="campo">Volver a contactar<input type="date" value={nota.proximo} onChange={e => setNota({ ...nota, proximo: e.target.value })} /></label>
+                <button className="btn pri" onClick={agregarNota}>Agregar</button>
+              </div>
+            </div>
+            <div className="bitacora">
+              {bit.length === 0 && <div className="muted">Todavía no hay seguimientos.</div>}
+              {[...bit].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).map(s => (
+                <div className="nota" key={s._k}>
+                  <b>{fFecha(s.fecha)}</b> · {s.medio}{s.por ? ' · ' + s.por : ''}
+                  {s.proximo && <span className="muted"> · volver a contactar {fFecha(s.proximo)}</span>}
+                  <div>{s.comentario}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <fieldset className="bloque" disabled={soloLectura}>
           {/* --- Respuesta rápida: lo primero que se ve en una cotización existente --- */}
-          {!esNueva && (abierta || !esAbierta(d)) && (
-            <section className="card" style={{ background: '#f6fbef', borderColor: '#cfe5c5' }}>
-              <h3>{abierta ? '¿Qué pasó con el cliente?' : 'Resultado'}</h3>
-              {abierta && <Rapidas grande onAccion={accion} />}
+          {!esNueva && !esAbierta(d) && (
+            <section id="paso-5" className="card" style={{ background: '#f6fbef', borderColor: '#cfe5c5' }}>
+              <h3>5. {esGanada(d) ? 'Venta confirmada' : 'Cotización perdida'}</h3>
+              {esGanada(d) && <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>Para confirmar la venta también se necesitan el nombre con apellido y la cédula o NIT (paso 1).</div>}
               {esGanada(d) && (
-                <div className="form" style={{ marginTop: abierta ? 12 : 0 }}>
+                <div className="form">
                   <label className="campo">Valor factura *
                     <input type="number" min="0" value={d.valorFactura ?? ''} onChange={setNum('valorFactura')} />
                     <button className="btn peq" onClick={() => set('valorFactura', total)}>Igual a lo cotizado</button>
                   </label>
                   <label className="campo">Fecha factura<input type="date" value={d.fechaFactura || ''} onChange={e => set('fechaFactura', e.target.value || null)} /></label>
-                  {/* Datos que solo se piden cuando el cliente confirma */}
-                  <label className="campo">Nombre y apellido del cliente *<input value={d.contacto || ''} onChange={e => set('contacto', e.target.value)} placeholder="Gabriela Ruiz Pérez" /></label>
-                  <label className="campo">Cédula / NIT *<input value={d.documento || ''} onChange={e => set('documento', e.target.value)} /></label>
                 </div>
               )}
               {d.estado === 'Perdida' && (
-                <div className="form" style={{ marginTop: abierta ? 12 : 0 }}>
+                <div className="form">
                   <label className="campo">Motivo de pérdida *
                     <select value={d.motivo || ''} onChange={e => set('motivo', e.target.value)}>
                       <option value="">Escoger…</option>{listas.Motivos.map(m => <option key={m}>{m}</option>)}
@@ -2035,9 +2218,9 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
 
           {/* --- Despacho: cuando ya se ganó (lo llena despachos, perfil Maestro) --- */}
           {esGanada(d) && (
-            <section>
+            <section id="paso-6">
               <div className="fila" style={{ marginBottom: 10 }}>
-                <h3 style={{ margin: 0 }}>Despacho</h3>
+                <h3 style={{ margin: 0 }}>6. Despacho</h3>
                 <Badge estado={d.estado} />
                 {!maestro && <span className="muted" style={{ fontSize: 12 }}>Lo llena despachos (perfil Maestro)</span>}
                 <span style={{ flex: 1 }} />
@@ -2045,18 +2228,18 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
               </div>
               <fieldset className="bloque plano" disabled={!maestro}>
                 <div className="form">
-                  <label className="campo">Se arma en
-                    <select value={dp.armado} onChange={e => setDesp('armado', e.target.value)}>
-                      <option value="">Escoger…</option><option value="CEDI">CEDI</option><option value="Sede">Una sede</option>
+                  <div className="campo">La venta se carga a
+                    <div className="dato-fijo">{sedeTexto(d.sede, listas.Sedes) || <span style={{ color: 'var(--rojo)' }}>Sin sede</span>}
+                      <button type="button" className="btn peq" onClick={() => irA(2)}>Cambiar</button></div>
+                  </div>
+                  <label className="campo">Dónde se arma *
+                    <select value={dp.armado === 'CEDI' ? 'CEDI' : dp.armado === 'Sede' && dp.armadoSede ? 'S:' + dp.armadoSede : ''}
+                      onChange={e => { const v = e.target.value; setD(prev => ({ ...prev, despacho: { ...prev.despacho, armado: v === 'CEDI' ? 'CEDI' : v ? 'Sede' : '', armadoSede: v.startsWith('S:') ? v.slice(2) : '' } })); }}>
+                      <option value="">Escoger…</option>
+                      <option value="CEDI">CEDI</option>
+                      <optgroup label="Sedes">{opcionesSedeArmado.map(x => <option key={sedeClave(x)} value={'S:' + sedeClave(x)}>{sedeEtiqueta(x)}</option>)}</optgroup>
                     </select>
                   </label>
-                  {dp.armado === 'Sede' && (
-                    <label className="campo">Sede donde se arma *
-                      <select value={dp.armadoSede} onChange={e => setDesp('armadoSede', e.target.value)}>
-                        <option value="">Escoger…</option>{opcionesSedeArmado.map(x => <option key={sedeClave(x)} value={sedeClave(x)}>{sedeEtiqueta(x)}</option>)}
-                      </select>
-                    </label>
-                  )}
                   <div className="campo">Tipo de factura
                     <div className="seg">{FACTURAS.map(f => <button key={f} type="button" className={dp.factura === f ? 'on' : ''} onClick={() => setDesp('factura', dp.factura === f ? '' : f)}>{f}</button>)}</div>
                   </div>
@@ -2108,155 +2291,7 @@ function VentanaCot({ cot, segsCot, todas, listas, asesorasConocidas, usuario, m
             </section>
           )}
 
-          {/* --- Datos del cliente --- */}
-          <section>
-            <h3>Cliente</h3>
-            <div className="form">
-              <label className="campo">Cliente / Empresa *<input value={d.cliente || ''} onChange={e => set('cliente', e.target.value)} autoFocus={esNueva} /></label>
-              <label className="campo">Contacto<input value={d.contacto || ''} onChange={e => set('contacto', e.target.value)} placeholder="Con quién se habla" /></label>
-              <label className="campo">Teléfono (ayuda a no repetir)<input value={d.telefono || ''} onChange={e => set('telefono', e.target.value)} inputMode="tel" placeholder="300 123 4567" /></label>
-              <label className="campo">Correo<input value={d.correo || ''} onChange={e => set('correo', e.target.value)} type="email" /></label>
-              <label className="campo">Cédula / NIT {esGanada(d) ? '*' : '(al confirmar)'}<input value={d.documento || ''} onChange={e => set('documento', e.target.value)} placeholder="Obligatorio si se confirma" /></label>
-            </div>
-            {/* Posibles cotizaciones del mismo cliente hechas por otra asesora (o por la misma) */}
-            {parecidas.length > 0 && (
-              <div className="parecidas">
-                <div className="fila" style={{ marginBottom: 6 }}>
-                  <Icono n="copia" s={16} /><b>¿Ya se le está cotizando a este cliente?</b>
-                  <span className="muted">{parecidas.length} parecida{parecidas.length > 1 ? 's' : ''}</span>
-                </div>
-                {parecidas.slice(0, 5).map(({ o, p }) => (
-                  <div key={o.id} className="parecida">
-                    <span className={'nivel ' + p.nivel}>{p.motivo}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <b>{o.cliente}</b>{o.contacto ? ' · ' + o.contacto : ''}{o.telefono ? ' · ' + o.telefono : ''}
-                      <div className="muted" style={{ fontSize: 12 }}>{o.id} · {o.asesora || 'Sin asesora'} · {fFecha(o.fecha)} · {plata(totalDe(o))}</div>
-                    </div>
-                    <Badge estado={o.estado} />
-                    <button className="btn peq" onClick={() => onAbrirOtra(o.id)}>Ver</button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* --- Datos de la cotización --- */}
-          <section>
-            <h3>Cotización</h3>
-            <div className="form">
-              <label className="campo">Asesor(a)
-                <Combo value={d.asesora || ''} onChange={v => set('asesora', v)} opciones={opcionesAsesora} vacio="Asesora nueva: se agrega al guardar" />
-              </label>
-              {/* Sede: código y nombre por separado; al escribir uno se llena el otro */}
-              <label className="campo">Código sede
-                <Combo value={codTxt} onChange={v => elegirSede('cod', v)} placeholder="Ej: 006" inputMode="numeric" vacio="No hay sede con ese código"
-                  opciones={opcionesCodigo} />
-              </label>
-              <label className="campo">Sede (para dónde se cotiza){listas.Sedes.length ? ' *' : ''}
-                <Combo value={nomTxt} onChange={v => elegirSede('nom', v)} placeholder="Escriba o escoja la sede" vacio="No hay sedes con ese nombre"
-                  opciones={opcionesNombre} />
-                {(codTxt || nomTxt) && !d.sede && <span style={{ color: 'var(--rojo)', fontSize: 12 }}>No está en la lista de sedes (se agrega en Ajustes).</span>}
-                {sedeSuelta && <span className="muted" style={{ fontSize: 12 }}>Sede escrita antes a mano: escoja la de la lista.</span>}
-              </label>
-              <label className="campo">Fecha cotización<input type="date" value={d.fecha || ''} onChange={e => set('fecha', e.target.value || null)} /></label>
-            </div>
-          </section>
-
-          {/* --- Productos: uno o varios --- */}
-          <section>
-            <h3>Productos</h3>
-            <div className="productos">
-              {d.items.map((it, i) => (
-                <div className="producto" key={i}>
-                  <label className="campo">Tipo *
-                    <select value={it.tipo || ''} onChange={e => setItem(i, 'tipo', e.target.value)}>
-                      <option value="">Escoger…</option>{TIPOS.map(t => <option key={t}>{t}</option>)}
-                    </select>
-                  </label>
-                  <label className="campo">Producto / descripción
-                    <input value={it.desc || ''} onChange={e => setItem(i, 'desc', e.target.value)} placeholder={esMercancia(it.tipo) ? 'Ej: mercado, licores…' : 'Ej: Farolito, Ancheta navideña #3'} />
-                  </label>
-                  {esMercancia(it.tipo)
-                    ? <label className="campo doble">Valor total *<input type="number" min="0" value={it.valorTotal ?? ''} onChange={numItem(i, 'valorTotal')} /></label>
-                    : <>
-                        <label className="campo">Cantidad *<input type="number" min="0" value={it.cantidad ?? ''} onChange={numItem(i, 'cantidad')} /></label>
-                        <label className="campo">Valor unitario *<input type="number" min="0" value={it.valorUnit ?? ''} onChange={numItem(i, 'valorUnit')} /></label>
-                      </>}
-                  <div className="campo">Total<div className="total-box">{plata(totalItem(it))}</div></div>
-                  {d.items.length > 1
-                    ? <button className="btn icono" title="Quitar este producto" onClick={() => quitarItem(i)}><Icono n="papelera" s={15} /></button>
-                    : <span />}
-                </div>
-              ))}
-            </div>
-            <div className="fila" style={{ justifyContent: 'space-between', marginTop: 12 }}>
-              <button className="btn peq" onClick={agregarItem}><Icono n="mas" s={14} />Agregar producto</button>
-              <span className="fila">Total cotizado <span className="total-box">{plata(total)}</span></span>
-            </div>
-          </section>
-
-          {/* --- Estado y seguimiento --- */}
-          <section>
-            <h3>Estado</h3>
-            {esNueva
-              ? <div className="muted" style={{ marginBottom: 12, fontSize: 14 }}>La cotización nueva queda en <Badge estado="Pendiente" />. El estado avanza cuando se registra lo que dice el cliente.</div>
-              : <div className="seg" style={{ marginBottom: 12 }}>
-                  {ESTADOS.map(e => (
-                    <button key={e} className={d.estado === e ? 'on' : ''} disabled={!puedePasar(estadoInicial, e, maestro)}
-                      title={puedePasar(estadoInicial, e, maestro) ? '' : e === 'Entregada' ? 'Lo marca despachos (perfil Maestro)' : 'Los estados solo avanzan'} onClick={() => set('estado', e)}>{e}</button>
-                  ))}
-                </div>}
-            {maestro && !esNueva && ORDEN_ESTADO[d.estado] < ORDEN_ESTADO[estadoInicial] && <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>Perfil Maestro: está devolviendo el estado de {estadoInicial} a {d.estado}.</div>}
-            <div className="form">
-              {esAbierta(d) &&
-                <label className="campo">Próximo contacto
-                  <input type="date" value={d.proximo || ''} onChange={e => set('proximo', e.target.value || null)} />
-                  <span className="fila atajos">
-                    <button className="btn peq" onClick={() => atajo(1)}>Mañana</button>
-                    <button className="btn peq" onClick={() => atajo(3)}>+3 días</button>
-                    <button className="btn peq" onClick={() => atajo(7)}>+1 semana</button>
-                  </span>
-                </label>}
-              <label className="campo" style={{ gridColumn: 'span 2' }}>Respuesta del cliente (última)
-                <input value={d.respuesta || ''} onChange={e => set('respuesta', e.target.value)} />
-              </label>
-              <label className="campo" style={{ gridColumn: '1 / -1' }}>Observaciones
-                <textarea rows="2" value={d.obs || ''} onChange={e => set('obs', e.target.value)} />
-              </label>
-            </div>
-          </section>
           </fieldset>
-
-          {/* --- Bitácora de seguimiento --- */}
-          <section>
-            <h3>Seguimiento al cliente ({bit.length})</h3>
-            <div className="card" style={{ background: '#fafcf9', marginBottom: 10 }}>
-              <div className="form" style={{ gridTemplateColumns: '140px 130px 1fr 150px auto', alignItems: 'end' }}>
-                <label className="campo">Fecha<input type="date" value={nota.fecha} onChange={e => setNota({ ...nota, fecha: e.target.value })} /></label>
-                <label className="campo">Medio
-                  <select value={nota.medio} onChange={e => setNota({ ...nota, medio: e.target.value })}>
-                    {listas.Medios.map(m => <option key={m}>{m}</option>)}
-                  </select>
-                </label>
-                <label className="campo">¿Qué dijo el cliente?
-                  <input value={nota.comentario} onChange={e => setNota({ ...nota, comentario: e.target.value })}
-                    onKeyDown={e => e.key === 'Enter' && agregarNota()} placeholder="Ej: confirma el viernes" />
-                </label>
-                <label className="campo">Volver a contactar<input type="date" value={nota.proximo} onChange={e => setNota({ ...nota, proximo: e.target.value })} /></label>
-                <button className="btn pri" onClick={agregarNota}>Agregar</button>
-              </div>
-            </div>
-            <div className="bitacora">
-              {bit.length === 0 && <div className="muted">Todavía no hay seguimientos.</div>}
-              {[...bit].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).map(s => (
-                <div className="nota" key={s._k}>
-                  <b>{fFecha(s.fecha)}</b> · {s.medio}{s.por ? ' · ' + s.por : ''}
-                  {s.proximo && <span className="muted"> · volver a contactar {fFecha(s.proximo)}</span>}
-                  <div>{s.comentario}</div>
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
 
         <div className="modal-pie">
